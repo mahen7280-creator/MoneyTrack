@@ -130,6 +130,14 @@ main{padding-top:26px}
 #v-dashboard.mode-analytics #dashCharts{order:2}
 #v-dashboard.mode-analytics #dashDetails{order:3}
 #v-dashboard.mode-analytics #dashCommitFlow{order:4}
+/* Make the two modes genuinely distinct, not just reordered.
+   Balance is a cash-position workspace; Analytics is a spending-analysis workspace. */
+#v-dashboard.mode-balance #dashCharts,
+#v-dashboard.mode-balance #dashDetails{display:none}
+#v-dashboard.mode-analytics #dashCommitFlow{display:none}
+#v-dashboard.mode-analytics #kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+#v-dashboard.mode-analytics #dashCharts,
+#v-dashboard.mode-analytics #dashDetails{display:grid}
 #v-dashboard .kpi.hero{position:relative;overflow:hidden}
 .balance-gauge{display:flex;align-items:center;justify-content:center;gap:14px;min-height:104px}
 .balance-gauge svg{width:118px;max-width:38%;height:auto;flex:0 0 auto}
@@ -138,7 +146,7 @@ main{padding-top:26px}
 .balance-gauge .gauge-copy .lab{font-size:12px;text-transform:uppercase;letter-spacing:.07em;opacity:.78}
 .balance-gauge .gauge-copy .note{font-size:12px;color:var(--mute);margin-top:5px}
 #v-dashboard.mode-analytics #dailyChart,#v-dashboard.mode-analytics #donut{min-height:170px}
-@media(max-width:560px){.dash-switch{gap:8px}.dash-switch-label{width:100%}.dash-switch-hint{width:100%;margin:0}.dash-switch-options{width:100%}.dash-switch-options button{flex:1} .balance-gauge{min-height:92px}}
+@media(max-width:560px){.dash-switch{gap:8px}.dash-switch-label{width:100%}.dash-switch-hint{width:100%;margin:0}.dash-switch-options{width:100%}.dash-switch-options button{flex:1} .balance-gauge{min-height:92px}#v-dashboard.mode-analytics #kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 </style>
 </head>
@@ -411,6 +419,9 @@ function renderDashboard(){
   const layout=S.settings.dashboardLayout==='analytics'?'analytics':'balance';
   const dash=$('#v-dashboard');dash.classList.toggle('mode-analytics',layout==='analytics');dash.classList.toggle('mode-balance',layout==='balance');
   $$('[data-dash-layout]').forEach(b=>{const active=b.dataset.dashLayout===layout;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))});
+  $('.dash-switch-hint').textContent=layout==='balance'
+    ? 'Cash position · safe to spend · commitments'
+    : 'Spending trends · category mix · recent expenses';
   const c=calc(month);
   $('#salPrompt').innerHTML=c.salary>0?'':`<div class="card" style="margin-bottom:14px;border:2px solid var(--warn)"><h3>Enter your nett salary for ${mName(month)}</h3>
     <div class="row" style="align-items:flex-end"><div><label for="qSal">Nett salary (RM)</label><input id="qSal" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></div><div style="flex:0 0 auto"><button type="button" class="btn" id="qSalSave">Save</button></div></div>
