@@ -289,8 +289,10 @@ main{padding-top:26px}
     <div id="scanBox" aria-live="polite"></div>
     <label for="eAmt">Amount (RM)</label><input id="eAmt" class="amount-in" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="0.00">
     <label>Category</label><div class="chips" id="eChips"></div>
-    <div class="row"><div><label for="eDate">Date</label><input id="eDate" type="date" required></div>
-    <div><label for="eMethod">Paid by</label><select id="eMethod"></select></div></div>
+    <div class="row"><div><label for="eDate">Payment date</label><input id="eDate" type="date" required></div>
+    <div><label for="eExpenseMonth">Expense month</label><input id="eExpenseMonth" type="month" required></div></div>
+    <div class="row"><div style="grid-column:1/-1"><label for="eMethod">Paid by</label><select id="eMethod"></select></div></div>
+    <div class="muted" style="font-size:12px;margin-top:-4px">Use the month the expense belongs to, even if you paid it earlier.</div>
     <label for="eDesc">Description</label><input id="eDesc" placeholder="e.g. Lotus's groceries" maxlength="120">
     <div id="eErr" class="neg" style="margin-top:8px;font-size:13px" aria-live="polite"></div>
     <div class="row" style="margin-top:16px"><button type="button" class="btn ghost" id="eCancel">Cancel</button><button type="submit" class="btn">Save</button></div>
@@ -345,7 +347,7 @@ function calc(k){
   const commitBudget=S.cats.filter(c=>c.type==='commit').reduce((a,c)=>a+num(c.budget),0);
   let cf=0;
   if(k>S.settings.start){ cf=calc(addM(k,-1)).safe } else if(k===S.settings.start){ cf=num(S.settings.opening) }
-  const items=S.exp.filter(e=>e.date&&e.date.slice(0,7)===k);
+  const items=S.exp.filter(e=>(e.expenseMonth||(e.date||'').slice(0,7))===k);
   const byCat={};items.forEach(e=>{byCat[e.cat]=(byCat[e.cat]||0)+num(e.amount)});
   let overrun=0,daily=0,commitPaid=0;
   Object.keys(byCat).forEach(id=>{const c=catById(id);const a=byCat[id];
@@ -583,6 +585,7 @@ function openExp(id){editId=id||null;const e=id?S.exp.find(x=>x.id===id):null;
   $('#expTitle').textContent=e?'Edit expense':'Add expense';
   $('#eAmt').value=e?e.amount:'';$('#eDesc').value=e?e.desc:'';
   $('#eDate').value=e?e.date:(todayISO().slice(0,7)===month?todayISO():month+'-01');
+  $('#eExpenseMonth').value=e?(e.expenseMonth||(e.date||'').slice(0,7)):month;
   $('#eMethod').innerHTML=S.settings.methods.map(m=>`<option>${esc(m)}</option>`).join('');if(e)$('#eMethod').value=e.method;
   selCat=e?e.cat:(S.cats.find(c=>c.type!=='commit')||S.cats[0]||{}).id;
   const ordered=S.cats.filter(c=>c.type!=='commit').concat(S.cats.filter(c=>c.type==='commit'));
@@ -593,19 +596,22 @@ function closeExp(fromPop){if(!$('#expModal').classList.contains('show'))return;
 window.addEventListener('popstate',()=>closeExp(true));
 $('#eChips').addEventListener('click',ev=>{const b=ev.target.closest('[data-chip]');if(!b)return;selCat=b.dataset.chip;$$('#eChips .chip').forEach(x=>x.classList.toggle('on',x===b))});
 $('#expForm').addEventListener('submit',ev=>{ev.preventDefault();
-  const amt=Math.round(num($('#eAmt').value)*100)/100,d=$('#eDate').value;
+  const amt=Math.round(num($('#eAmt').value)*100)/100,d=$('#eDate').value,expenseMonth=$('#eExpenseMonth').value;
   if(!(amt>0)||amt>1e9){$('#eErr').textContent='Enter an amount greater than 0.';return}
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||new Date(d+'T00:00:00').toISOString().slice(0,10)!==d){$('#eErr').textContent='Pick a valid date.';return}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){ $('#eErr').textContent='Pick a valid date.';return }
+  const [dy,dm,dd]=d.split('-').map(Number),localDate=new Date(dy,dm-1,dd);
+  if(localDate.getFullYear()!==dy||localDate.getMonth()!==dm-1||localDate.getDate()!==dd){ $('#eErr').textContent='Pick a valid date.';return }
+  if(!/^\\d{4}-\\d{2}$/.test(expenseMonth)){ $('#eErr').textContent='Choose the month this expense belongs to.';return }
   if(!selCat){$('#eErr').textContent='Choose a category.';return}
   const prev=editId?S.exp.find(x=>x.id===editId):null;
   const duplicate=S.exp.find(x=>x.id!==(prev&&prev.id)&&x.date===d&&x.cat===selCat&&Math.abs(num(x.amount)-amt)<0.005&&(x.desc||'').trim().toLowerCase()==($('#eDesc').value||'').trim().toLowerCase());
   if(duplicate&&!confirm('Possible duplicate: same date, category, amount and description already exists. Save another anyway?'))return;
-  const rec={id:editId||uid(),date:d,cat:selCat,desc:$('#eDesc').value.trim(),amount:amt,method:$('#eMethod').value};
+  const rec={id:editId||uid(),date:d,expenseMonth,cat:selCat,desc:$('#eDesc').value.trim(),amount:amt,method:$('#eMethod').value};
   if(prev&&prev.hasR)rec.hasR=true;
   if(pendingImg){rec.hasR=true;const k=rec.id,img=pendingImg;RDB.put(k,img).catch(()=>{toast('Saved, but receipt image could not be stored');const x=S.exp.find(y=>y.id===k);if(x){delete x.hasR;save()}})}
   pendingImg=null;
   if(editId){const i=S.exp.findIndex(x=>x.id===editId);S.exp[i]=rec}else S.exp.push(rec);
-  save();const wasEdit=!!editId;closeExp();if(d.slice(0,7)!==month)month=d.slice(0,7);render();
+  save();const wasEdit=!!editId;closeExp();if(expenseMonth!==month)month=expenseMonth;render();
   toast(wasEdit?'Expense updated':'Expense added ✓',wasEdit?null:()=>{S.exp=S.exp.filter(x=>x.id!==rec.id);RDB.del(rec.id).catch(()=>{});save();render();toast('Expense removed')})});
 $('#eCancel').addEventListener('click',()=>closeExp());$('#expModal').addEventListener('click',e=>{if(e.target.id==='expModal')closeExp()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeExp();$('#viewer').classList.remove('show')}});
