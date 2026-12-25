@@ -114,6 +114,32 @@ main{padding-top:26px}
 #v-insights .trendlabels span{flex:1}
 @media(max-width:720px){main{padding-top:14px}.top h1{font-size:23px}.card{border-radius:16px}.kpi .val{font-size:21px}}
 
+
+/* Optional Balance / Analytics dashboard layouts */
+.dash-switch{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:11px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.dash-switch-label{font-weight:750}
+.dash-switch-options{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--bg)}
+.dash-switch-options button{border:0;background:transparent;color:var(--mute);font:inherit;font-weight:750;padding:9px 14px;border-radius:9px;cursor:pointer}
+.dash-switch-options button.active{background:var(--pri);color:white;box-shadow:0 2px 8px #3157d533}
+.dash-switch-hint{font-size:12px;color:var(--mute);margin-left:auto}
+#v-dashboard{display:flex;flex-direction:column}
+#v-dashboard #kpis{order:1}
+#v-dashboard #dashCommitFlow{order:2}
+#v-dashboard #dashCharts{order:3}
+#v-dashboard #dashDetails{order:4}
+#v-dashboard.mode-analytics #dashCharts{order:2}
+#v-dashboard.mode-analytics #dashDetails{order:3}
+#v-dashboard.mode-analytics #dashCommitFlow{order:4}
+#v-dashboard .kpi.hero{position:relative;overflow:hidden}
+.balance-gauge{display:flex;align-items:center;justify-content:center;gap:14px;min-height:104px}
+.balance-gauge svg{width:118px;max-width:38%;height:auto;flex:0 0 auto}
+.balance-gauge .gauge-copy{min-width:0}
+.balance-gauge .gauge-copy .val{font-size:clamp(22px,3vw,32px);font-weight:850;line-height:1.15;overflow-wrap:anywhere}
+.balance-gauge .gauge-copy .lab{font-size:12px;text-transform:uppercase;letter-spacing:.07em;opacity:.78}
+.balance-gauge .gauge-copy .note{font-size:12px;color:var(--mute);margin-top:5px}
+#v-dashboard.mode-analytics #dailyChart,#v-dashboard.mode-analytics #donut{min-height:170px}
+@media(max-width:560px){.dash-switch{gap:8px}.dash-switch-label{width:100%}.dash-switch-hint{width:100%;margin:0}.dash-switch-options{width:100%}.dash-switch-options button{flex:1} .balance-gauge{min-height:92px}}
+
 </style>
 </head>
 <body>
@@ -139,16 +165,24 @@ main{padding-top:26px}
 
   <section class="view active" id="v-dashboard">
     <div id="salPrompt"></div>
+    <div class="dash-switch" role="group" aria-label="Dashboard layout">
+      <span class="dash-switch-label">Dashboard view</span>
+      <div class="dash-switch-options">
+        <button type="button" data-dash-layout="balance" aria-pressed="true">◉ Balance</button>
+        <button type="button" data-dash-layout="analytics" aria-pressed="false">▥ Analytics</button>
+      </div>
+      <span class="dash-switch-hint">Your choice is saved on this device</span>
+    </div>
     <div class="grid k4" id="kpis"></div>
-    <div class="grid c2" style="margin-top:14px">
+    <div class="grid c2 dash-group" id="dashCommitFlow" style="margin-top:14px">
       <div class="card"><h3>Commitments <span><button type="button" class="btn sm ghost" id="payAllBtn">✓ Mark all pending as paid</button></span></h3><div id="commitList"></div></div>
       <div class="card"><h3>Balance flow</h3><div class="flow" id="flow"></div></div>
     </div>
-    <div class="grid c2" style="margin-top:14px">
+    <div class="grid c2 dash-group" id="dashCharts" style="margin-top:14px">
       <div class="card"><h3>Daily spending this month <span class="sub" id="paceNote"></span></h3><div id="dailyChart"></div></div>
       <div class="card"><h3>Where the money went</h3><div id="donut"></div></div>
     </div>
-    <div class="grid c2e" style="margin-top:14px">
+    <div class="grid c2e dash-group" id="dashDetails" style="margin-top:14px">
       <div class="card"><h3>Everyday spending by category</h3><div id="dailyCats"></div></div>
       <div class="card"><h3>Recent expenses <button type="button" class="btn sm ghost" data-go="expenses">View all</button></h3><div id="recent"></div></div>
     </div>
@@ -350,6 +384,15 @@ function kpiHTML(c){return `
    <div class="card kpi"><div class="lab">Spent so far</div><div class="val">${fmt0(c.spent)}</div><div class="note">Commitments ${fmt0(c.commitPaid)} · Everyday ${fmt0(c.daily)}</div></div>
    <div class="card kpi hero"><div class="lab">Balance now</div><div class="val">${fmt(c.balNow)}</div><div class="note">Money in − spent so far</div></div>
    <div class="card kpi safe"><div class="lab">Average per day</div><div class="val ${c.avgDay<0?'neg':'pos'}">${c.remaining?fmt(c.avgDay):'–'}</div><div class="note">${c.remaining?fmt0(c.balNow)+' ÷ '+c.remaining+' day'+(c.remaining===1?'':'s')+' left (incl. today)':(c.k<curKey?'Month ended':'')}</div></div>`}
+function balanceKpiHTML(c){
+  const ratio=c.moneyIn>0?Math.max(0,Math.min(1,c.balNow/c.moneyIn)):0;
+  const circumference=2*Math.PI*43,offset=circumference*(1-ratio);
+  return `
+   <div class="card kpi"><div class="lab">Nett salary</div><div class="val">${fmt0(c.salary)}</div><div class="note">${c.cf||c.inj?'Money in '+fmt0(c.moneyIn)+' (incl. carry forward'+(c.inj?' + injection':'')+')':'Money in this month'}</div></div>
+   <div class="card kpi"><div class="lab">Spent so far</div><div class="val">${fmt0(c.spent)}</div><div class="note">Commitments ${fmt0(c.commitPaid)} · Everyday ${fmt0(c.daily)}</div></div>
+   <div class="card kpi hero"><div class="balance-gauge"><svg viewBox="0 0 100 100" role="img" aria-label="${Math.round(ratio*100)} percent of money remaining"><circle cx="50" cy="50" r="43" fill="none" stroke="currentColor" opacity=".14" stroke-width="9"/><circle cx="50" cy="50" r="43" fill="none" stroke="white" stroke-width="9" stroke-linecap="round" stroke-dasharray="${circumference}" stroke-dashoffset="${offset}" transform="rotate(-90 50 50)"/></svg><div class="gauge-copy"><div class="lab">Balance now</div><div class="val">${fmt(c.balNow)}</div><div class="note">${fmt0(c.spent)} spent of ${fmt0(c.moneyIn)} · ${Math.round(ratio*100)}% remaining</div></div></div></div>
+   <div class="card kpi safe"><div class="lab">Average per day</div><div class="val ${c.avgDay<0?'neg':'pos'}">${c.remaining?fmt(c.avgDay):'–'}</div><div class="note">${c.remaining?fmt0(c.balNow)+' ÷ '+c.remaining+' day'+(c.remaining===1?'':'s')+' left (incl. today)':(c.k<curKey?'Month ended':'')}</div></div>`;
+}
 function flowHTML(c){return `
   <div><span>Nett salary</span><b>${fmt(c.salary)}</b></div>
   <div><span>Add carry forward</span><span>${fmt(c.cf)}</span></div>
@@ -365,11 +408,14 @@ function flowHTML(c){return `
   <div><span>Safe to spend per day</span><b>${fmt(c.safePerDay)}</b></div>`}
 function fmtDate(d){const [y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd).toLocaleDateString('en-GB',{day:'2-digit',month:'short'})}
 function renderDashboard(){
+  const layout=S.settings.dashboardLayout==='analytics'?'analytics':'balance';
+  const dash=$('#v-dashboard');dash.classList.toggle('mode-analytics',layout==='analytics');dash.classList.toggle('mode-balance',layout==='balance');
+  $$('[data-dash-layout]').forEach(b=>{const active=b.dataset.dashLayout===layout;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))});
   const c=calc(month);
   $('#salPrompt').innerHTML=c.salary>0?'':`<div class="card" style="margin-bottom:14px;border:2px solid var(--warn)"><h3>Enter your nett salary for ${mName(month)}</h3>
     <div class="row" style="align-items:flex-end"><div><label for="qSal">Nett salary (RM)</label><input id="qSal" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></div><div style="flex:0 0 auto"><button type="button" class="btn" id="qSalSave">Save</button></div></div>
     <label style="display:flex;gap:8px;align-items:center;font-weight:500;color:var(--ink)"><input type="checkbox" id="qSalDef" checked style="width:auto"> Use as default for future months</label></div>`;
-  $('#kpis').innerHTML=kpiHTML(c);
+  $('#kpis').innerHTML=layout==='balance'?balanceKpiHTML(c):kpiHTML(c);
   let pn='';if(c.elapsed>0&&c.remaining>0&&c.moneyIn>0){const pace=c.daily/c.elapsed*c.days;pn=pace>c.everydayAllowance?`<span class="neg">Pace ${fmt0(pace)} – over by ${fmt0(pace-c.everydayAllowance)}</span>`:`<span class="pos">On track · projected ${fmt0(pace)}</span>`}
   $('#paceNote').innerHTML=pn;
   $('#dailyChart').innerHTML=dailyBars(c);
@@ -510,6 +556,11 @@ const TITLES={dashboard:['Dashboard','Your month at a glance'],expenses:['Expens
 function render(){now=new Date();curKey=ym(now);reset();$('#mLabel').textContent=mName(month);$('#pageTitle').textContent=TITLES[view][0];$('#pageSub').textContent=TITLES[view][1];
   ({dashboard:renderDashboard,expenses:renderExpenses,budget:renderBudget,reports:renderReports,insights:renderInsights,settings:renderSettings})[view]()}
 function go(v){view=v;$$('.view').forEach(e=>e.classList.toggle('active',e.id==='v-'+v));$$('[data-v]').forEach(b=>b.classList.toggle('active',b.dataset.v===v));render();window.scrollTo(0,0)}
+
+document.querySelectorAll('[data-dash-layout]').forEach(b=>b.addEventListener('click',()=>{
+  const next=b.dataset.dashLayout;if(!['balance','analytics'].includes(next))return;
+  S.settings.dashboardLayout=next;save();renderDashboard();
+}));
 
 const RDB={db:null,open(){return this.db?Promise.resolve(this.db):new Promise((res,rej)=>{const r=indexedDB.open('moneytrack-receipts',1);r.onupgradeneeded=()=>r.result.createObjectStore('r');r.onsuccess=()=>{this.db=r.result;res(this.db)};r.onerror=()=>rej(r.error)})},
   put(k,v){return this.open().then(db=>new Promise((res,rej)=>{const t=db.transaction('r','readwrite');t.objectStore('r').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)}))},
