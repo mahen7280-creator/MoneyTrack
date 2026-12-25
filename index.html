@@ -601,7 +601,7 @@ $('#expForm').addEventListener('submit',ev=>{ev.preventDefault();
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){ $('#eErr').textContent='Pick a valid date.';return }
   const [dy,dm,dd]=d.split('-').map(Number),localDate=new Date(dy,dm-1,dd);
   if(localDate.getFullYear()!==dy||localDate.getMonth()!==dm-1||localDate.getDate()!==dd){ $('#eErr').textContent='Pick a valid date.';return }
-  if(!/^\\d{4}-\\d{2}$/.test(expenseMonth)){ $('#eErr').textContent='Choose the month this expense belongs to.';return }
+  if(!/^\d{4}-\d{2}$/.test(expenseMonth)){ $('#eErr').textContent='Choose the month this expense belongs to.';return }
   if(!selCat){$('#eErr').textContent='Choose a category.';return}
   const prev=editId?S.exp.find(x=>x.id===editId):null;
   const duplicate=S.exp.find(x=>x.id!==(prev&&prev.id)&&x.date===d&&x.cat===selCat&&Math.abs(num(x.amount)-amt)<0.005&&(x.desc||'').trim().toLowerCase()==($('#eDesc').value||'').trim().toLowerCase());
