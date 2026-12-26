@@ -465,8 +465,11 @@ function accountBalances(untilMonth){
   return {bank,cash,total:bank+cash,events};
 }
 function renderAccounts(){
+  const totalEl=$('#accountTotal');
+  if(!totalEl)return;
   const a=accountBalances(month),total=a.total,bankPct=total>0?a.bank/total*100:0,cashPct=total>0?a.cash/total*100:0;
-  $('#accountTotal').textContent=fmt(total);$('#bankBalance').textContent=fmt(a.bank);$('#cashBalance').textContent=fmt(a.cash);
+  totalEl.textContent=fmt(total);
+  $('#bankBalance').textContent=fmt(a.bank);$('#cashBalance').textContent=fmt(a.cash);
   $('#bankShare').textContent=bankPct.toFixed(1)+'% of total';$('#cashShare').textContent=cashPct.toFixed(1)+'% of total';
 }
 function reset(){for(const k in memo)delete memo[k]}
@@ -727,7 +730,17 @@ $('#expForm').addEventListener('submit',ev=>{ev.preventDefault();
   toast(wasEdit?'Expense updated':'Expense added ✓',wasEdit?null:()=>{S.exp=S.exp.filter(x=>x.id!==rec.id);RDB.del(rec.id).catch(()=>{});save();render();toast('Expense removed')})});
 function openAccountModal(){ $('#aAmount').value='';$('#aDate').value=todayISO();$('#aDesc').value='';$('#aErr').textContent='';$('#aType').value='transfer';syncAccountModal();$('#accountModal').classList.add('show') }
 function syncAccountModal(){const inj=$('#aType').value==='injection';$('#aDirectionWrap').style.display=inj?'none':'block';$('#aSourceWrap').style.display=inj?'block':'none';$('#accountModalTitle').textContent=inj?'Add cash injection':'Record bank / cash transfer'}
-$('#accountActionBtn').addEventListener('click',openAccountModal);
+// These controls are created inside the dashboard KPI template during render().
+// Delegate their clicks from document so startup does not fail before the first render.
+document.addEventListener('click',e=>{
+  if(e.target.closest('#accountActionBtn')){openAccountModal();return}
+  if(e.target.closest('#reconcileBtn')){
+    const a=accountBalances(month);
+    $('#rBank').value=a.bank.toFixed(2);$('#rCash').value=a.cash.toFixed(2);
+    $('#rDiff').textContent='Enter the actual amounts from your bank app and wallet.';
+    $('#reconcileModal').classList.add('show');
+  }
+});
 $('#settingsCashInjection').addEventListener('click',()=>{openAccountModal();$('#aType').value='injection';syncAccountModal()});
 $('#aType').addEventListener('change',syncAccountModal);
 $('#aCancel').addEventListener('click',()=>$('#accountModal').classList.remove('show'));
@@ -736,7 +749,6 @@ $('#accountForm').addEventListener('submit',e=>{e.preventDefault();const amount=
  const kind=$('#aType').value,tx={id:uid(),date,kind,amount,desc:$('#aDesc').value.trim()};
  if(kind==='injection'){tx.account='cash';tx.source=$('#aSource').value;tx.label='Cash injection'}else{tx.direction=$('#aDirection').value;tx.label=tx.direction==='bank_cash'?'Bank → Cash':'Cash → Bank'}
  S.accountTxs.push(tx);save();$('#accountModal').classList.remove('show');render();toast(kind==='injection'?'Cash injection recorded':'Transfer recorded')});
-$('#reconcileBtn').addEventListener('click',()=>{const a=accountBalances(month);$('#rBank').value=a.bank.toFixed(2);$('#rCash').value=a.cash.toFixed(2);$('#rDiff').textContent='Enter the actual amounts from your bank app and wallet.';$('#reconcileModal').classList.add('show')});
 $('#rCancel').addEventListener('click',()=>$('#reconcileModal').classList.remove('show'));
 $('#reconcileModal').addEventListener('click',e=>{if(e.target.id==='reconcileModal')$('#reconcileModal').classList.remove('show')});
 $('#reconcileForm').addEventListener('submit',e=>{e.preventDefault();const a=accountBalances(month),db=num($('#rBank').value),dc=num($('#rCash').value);const diffB=db-a.bank,diffC=dc-a.cash;
