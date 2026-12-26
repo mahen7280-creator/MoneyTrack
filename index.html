@@ -415,8 +415,13 @@ function defaults(){
     cats:c.map((x,i)=>({id:'c'+i,name:x[0],type:x[1],budget:x[2],color:PALETTE[i%PALETTE.length]})),months:{},exp:[],accountTxs:[]};
 }
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
-if(!S||!S.cats||!S.exp||!S.settings)S=defaults();
+if(!S||!Array.isArray(S.cats)||!Array.isArray(S.exp)||!S.settings||typeof S.settings!=='object')S=defaults();
+// Backward-compatible migration for data saved by older MoneyTrack versions.
+S.months=(S.months&&typeof S.months==='object'&&!Array.isArray(S.months))?S.months:{};
 S.accountTxs=Array.isArray(S.accountTxs)?S.accountTxs:[];
+S.settings.start=(typeof S.settings.start==='string'&&/^\\d{4}-\\d{2}$/.test(S.settings.start))?S.settings.start:curKey;
+S.settings.salary=num(S.settings.salary);
+if(S.settings.opening==null)S.settings.opening=0;
 if(S.settings.openingBank==null)S.settings.openingBank=0;
 if(S.settings.openingCash==null)S.settings.openingCash=0;
 if(!S.settings.lastAccount)S.settings.lastAccount='cash';
@@ -462,7 +467,7 @@ $('#toastUndo').addEventListener('click',()=>{if(undoFn){const f=undoFn;undoFn=n
 const memo={};
 function calc(k){
   if(memo[k])return memo[k];
-  const md=S.months[k]||{};
+  const md=(S.months&&S.months[k])||{};
   const salary=md.salary!=null?num(md.salary):num(S.settings.salary);
   const inj=num(md.inj);
   const commitBudget=S.cats.filter(c=>c.type==='commit').reduce((a,c)=>a+num(c.budget),0);
@@ -490,7 +495,7 @@ function accountBalances(untilMonth){
   Object.keys(S.months||{}).forEach(k=>{const md=S.months[k]||{};if(k>=start&&k<=end){const sal=md.salary!=null?num(md.salary):0;if(sal>0)events.push({date:k+'-01',kind:'income',account:'bank',amount:sal,label:'Salary'})}});
   if(num(S.settings.salary)>0){let k=start;let guard=0;while(k<=end&&guard++<240){if(!(S.months[k]&&S.months[k].salary!=null))events.push({date:k+'-01',kind:'income',account:'bank',amount:num(S.settings.salary),label:'Salary'});k=addM(k,1)}}
   S.exp.forEach(e=>{if(e.date&&e.date.slice(0,7)>=start&&e.date.slice(0,7)<=end){const a=e.account||(String(e.method||'').toLowerCase().includes('cash')?'cash':'bank');events.push({date:e.date,kind:'expense',account:a,amount:num(e.amount),label:e.desc||'Expense'})}});
-  S.accountTxs.forEach(t=>{if(t.date&&t.date.slice(0,7)>=start&&t.date.slice(0,7)<=end)events.push({...t})});
+  (Array.isArray(S.accountTxs)?S.accountTxs:[]).forEach(t=>{if(t&&t.date&&t.date.slice(0,7)>=start&&t.date.slice(0,7)<=end)events.push({...t})});
   events.sort((a,b)=>a.date.localeCompare(b.date)||(a.kind==='income'?-1:1));
   events.forEach(e=>{const v=num(e.amount);if(e.kind==='income'||e.kind==='injection'){if(e.account==='cash')cash+=v;else bank+=v}
     else if(e.kind==='expense'){if(e.account==='cash')cash-=v;else bank-=v}
