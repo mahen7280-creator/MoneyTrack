@@ -118,6 +118,20 @@ main{padding-top:26px}
 @media(max-width:720px){main{padding-top:14px}.top h1{font-size:23px}.card{border-radius:16px}.kpi .val{font-size:21px}}
 
 
+/* Bank + Cash account tracker */
+.account-panel{background:linear-gradient(135deg,var(--card),var(--chip));border:1px solid var(--line)}
+.account-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.account-total{font-size:28px;font-weight:850;letter-spacing:-.04em;color:#24b879;margin:3px 0}
+.account-actions{display:flex;gap:7px;flex-wrap:wrap}
+.account-split{display:grid;grid-template-columns:1fr 1fr;margin-top:12px;border-top:1px solid var(--line);padding-top:12px;gap:12px}
+.account-split>div{display:flex;flex-direction:column;gap:3px}
+.account-split>div+div{border-left:1px solid var(--line);padding-left:14px}
+.account-label{font-weight:750;color:var(--mute);font-size:13px}
+.account-split b{font-size:19px}
+.account-split>div:first-child b{color:#438df5}.account-split>div:last-child b{color:#a56be8}
+.account-split small{font-size:11px;color:var(--mute)}
+.account-event{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+@media(max-width:560px){.account-head{align-items:flex-start}.account-total{font-size:24px}.account-actions{width:100%}.account-actions button{flex:1}.account-split b{font-size:16px}}
 /* Optional Balance / Analytics dashboard layouts */
 .dash-switch{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:11px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
 .dash-switch-label{font-weight:750}
@@ -186,6 +200,7 @@ main{padding-top:26px}
       <span class="dash-switch-hint">Your choice is saved on this device</span>
     </div>
     <div class="grid k4" id="kpis"></div>
+    <div class="card account-activity" id="accountActivity" style="margin-top:12px"><h3>Account activity <span class="sub" id="withdrawalSummary"></span></h3><div id="accountActivityList" class="sub">No transfers or injections recorded yet.</div></div>
     <div class="grid c2 dash-group" id="dashCommitFlow" style="margin-top:14px">
       <div class="card"><h3>Commitments <span><button type="button" class="btn sm ghost" id="payAllBtn">✓ Mark all pending as paid</button></span></h3><div id="commitList"></div></div>
       <div class="card"><h3>Balance flow</h3><div class="flow" id="flow"></div></div>
@@ -261,7 +276,15 @@ main{padding-top:26px}
         <label for="sSalary">Default nett salary for every month (RM)</label><input id="sSalary" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0 = ask me each month">
         <label for="sStart">Tracking start month</label><input id="sStart" type="month">
         <label for="sOpen">Opening carry forward for start month (RM)</label><input id="sOpen" type="number" inputmode="decimal" step="0.01">
+        <h3>Starting account balances</h3>
+        <label for="sOpenBank">Opening Bank balance (RM)</label><input id="sOpenBank" type="number" inputmode="decimal" step="0.01" value="0">
+        <label for="sOpenCash">Opening Cash balance (RM)</label><input id="sOpenCash" type="number" inputmode="decimal" step="0.01" value="0">
+        <p class="sub">These are the balances at your tracking start month. Salary is counted into Bank; expenses reduce the selected account.</p>
         <label for="sMethods">Payment methods (comma separated)</label><input id="sMethods">
+        <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+        <h3>Accounts & cash injection</h3>
+        <p class="sub">Record extra cash received, transfers between your Bank and Cash, or reconcile your balances from the Dashboard.</p>
+        <button type="button" class="btn ghost" id="settingsCashInjection">＋ Record cash injection</button>
         <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
         <h3>Personal greeting</h3>
         <label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input id="sWelcomeOn" type="checkbox" style="width:auto;margin:0"> Show greeting on dashboard</label>
@@ -305,13 +328,22 @@ main{padding-top:26px}
     <label>Category</label><div class="chips" id="eChips"></div>
     <div class="row"><div><label for="eDate">Payment date</label><input id="eDate" type="date" required></div>
     <div><label for="eExpenseMonth">Expense month</label><input id="eExpenseMonth" type="month" required></div></div>
-    <div class="row"><div style="grid-column:1/-1"><label for="eMethod">Paid by</label><select id="eMethod"></select></div></div>
+    <div class="row"><div><label for="eAccount">Paid from</label><select id="eAccount"><option value="cash">Cash</option><option value="bank">Bank</option></select></div><div><label for="eMethod">Payment method</label><select id="eMethod"></select></div></div>
     <div class="muted" style="font-size:12px;margin-top:-4px">Use the month the expense belongs to, even if you paid it earlier.</div>
     <label for="eDesc">Description</label><input id="eDesc" placeholder="e.g. Lotus's groceries" maxlength="120">
     <div id="eErr" class="neg" style="margin-top:8px;font-size:13px" aria-live="polite"></div>
     <div class="row" style="margin-top:16px"><button type="button" class="btn ghost" id="eCancel">Cancel</button><button type="submit" class="btn">Save</button></div>
   </form>
 </div>
+<div class="modal" id="accountModal" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle"><form class="sheet" id="accountForm"><h2 id="accountModalTitle">Transfer / cash injection</h2>
+<label for="aType">Transaction type</label><select id="aType"><option value="transfer">Transfer between Bank and Cash</option><option value="injection">Cash injection</option></select>
+<div id="aDirectionWrap"><label for="aDirection">Transfer direction</label><select id="aDirection"><option value="bank_cash">Bank → Cash (ATM withdrawal)</option><option value="cash_bank">Cash → Bank (cash deposit)</option></select></div>
+<label for="aAmount">Amount (RM)</label><input id="aAmount" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="0.00">
+<div id="aSourceWrap"><label for="aSource">Cash source</label><select id="aSource"><option>Personal savings</option><option>Money from family / friends</option><option>Gift</option><option>Cash refund</option><option>Other</option></select></div>
+<label for="aDate">Date</label><input id="aDate" type="date" required>
+<label for="aDesc">Description</label><input id="aDesc" maxlength="120" placeholder="e.g. ATM withdrawal / cash received">
+<div id="aErr" class="neg" aria-live="polite"></div><div class="row" style="margin-top:14px"><button type="button" class="btn ghost" id="aCancel">Cancel</button><button class="btn" type="submit">Save transaction</button></div></form></div>
+<div class="modal" id="reconcileModal" role="dialog" aria-modal="true" aria-labelledby="reconcileTitle"><form class="sheet" id="reconcileForm"><h2 id="reconcileTitle">Reconcile accounts</h2><p class="sub">Enter the actual balances shown by your bank and the cash you physically have. MoneyTrack will compare them with its calculated balances.</p><label for="rBank">Actual bank balance (RM)</label><input id="rBank" type="number" step="0.01" inputmode="decimal" required><label for="rCash">Actual cash balance (RM)</label><input id="rCash" type="number" step="0.01" inputmode="decimal" required><div id="rDiff" class="sub"></div><div class="row"><button type="button" class="btn ghost" id="rCancel">Cancel</button><button class="btn" type="submit">Save reconciliation</button></div></form></div>
 <div class="modal" id="catModal" role="dialog" aria-modal="true" aria-labelledby="catModalTitle"><div class="sheet" style="max-width:680px"><h2 id="catModalTitle">Category details</h2><div id="catModalBody"></div><div style="display:flex;justify-content:flex-end;margin-top:14px"><button type="button" class="btn ghost" id="catClose">Close</button></div></div></div>
 <div class="toast" id="toast" aria-live="polite"><span id="toastTxt"></span><button type="button" id="toastUndo" hidden>UNDO</button></div>
 <div class="viewer" id="viewer" role="dialog" aria-label="Receipt image"><img id="viewerImg" alt="Receipt"></div>
@@ -327,11 +359,15 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2
 function defaults(){
   const c=[['Housing loan / Rent','commit',0],['Car loan','commit',0],['Personal loan','commit',0],['Insurance','commit',0],['Credit card','commit',0],['Utilities','commit',0],['Education loan','commit',0],['Petrol','commit',0],['Family support','commit',0],['Childcare','commit',0],['School fees / Tuition','commit',0],['Transport','commit',0],
   ['Groceries','daily',0],['Food & Dining','daily',0],['Kids & School','daily',0],['Medical','daily',0],['Shopping','daily',0],['Household','daily',0],['Entertainment','daily',0],['Others','daily',0]];
-  return {settings:{salary:0,start:curKey,opening:0,methods:['Cash','Debit / Bank Transfer','Credit Card','E-Wallet','Auto Debit'],theme:'light'},
-    cats:c.map((x,i)=>({id:'c'+i,name:x[0],type:x[1],budget:x[2],color:PALETTE[i%PALETTE.length]})),months:{},exp:[]};
+  return {settings:{salary:0,start:curKey,opening:0,openingBank:0,openingCash:0,lastAccount:'cash',methods:['Cash','Debit / Bank Transfer','Credit Card','E-Wallet','Auto Debit'],theme:'light'},
+    cats:c.map((x,i)=>({id:'c'+i,name:x[0],type:x[1],budget:x[2],color:PALETTE[i%PALETTE.length]})),months:{},exp:[],accountTxs:[]};
 }
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
 if(!S||!S.cats||!S.exp||!S.settings)S=defaults();
+S.accountTxs=Array.isArray(S.accountTxs)?S.accountTxs:[];
+if(S.settings.openingBank==null)S.settings.openingBank=0;
+if(S.settings.openingCash==null)S.settings.openingCash=0;
+if(!S.settings.lastAccount)S.settings.lastAccount='cash';
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Could not save – storage blocked')}}
 
 /* Daily reminder runs while the MoneyTrack page is open. Reliable delivery
@@ -394,6 +430,31 @@ function calc(k){
     dailyAllowance:days?Math.max(0,moneyIn-commitBudget)/days:0, safePerDay:remaining>0?safe/remaining:0, avgDay:remaining>0?balNow/remaining:0};
   memo[k]=r;return r;
 }
+function accountBalances(untilMonth){
+  let bank=num(S.settings.openingBank),cash=num(S.settings.openingCash);
+  const start=S.settings.start||curKey, end=untilMonth||curKey;
+  const events=[];
+  // Salary is assumed to arrive in the bank on the first day of its budget month.
+  Object.keys(S.months||{}).forEach(k=>{const md=S.months[k]||{};if(k>=start&&k<=end){const sal=md.salary!=null?num(md.salary):0;if(sal>0)events.push({date:k+'-01',kind:'income',account:'bank',amount:sal,label:'Salary'})}});
+  if(num(S.settings.salary)>0){let k=start;let guard=0;while(k<=end&&guard++<240){if(!(S.months[k]&&S.months[k].salary!=null))events.push({date:k+'-01',kind:'income',account:'bank',amount:num(S.settings.salary),label:'Salary'});k=addM(k,1)}}
+  S.exp.forEach(e=>{if(e.date&&e.date.slice(0,7)>=start&&e.date.slice(0,7)<=end){const a=e.account||(String(e.method||'').toLowerCase().includes('cash')?'cash':'bank');events.push({date:e.date,kind:'expense',account:a,amount:num(e.amount),label:e.desc||'Expense'})}});
+  S.accountTxs.forEach(t=>{if(t.date&&t.date.slice(0,7)>=start&&t.date.slice(0,7)<=end)events.push({...t})});
+  events.sort((a,b)=>a.date.localeCompare(b.date)||(a.kind==='income'?-1:1));
+  events.forEach(e=>{const v=num(e.amount);if(e.kind==='income'||e.kind==='injection'){if(e.account==='cash')cash+=v;else bank+=v}
+    else if(e.kind==='expense'){if(e.account==='cash')cash-=v;else bank-=v}
+    else if(e.kind==='transfer'){if(e.direction==='bank_cash'){bank-=v;cash+=v}else{cash-=v;bank+=v}}
+    else if(e.kind==='adjustment'){bank+=num(e.bankDelta);cash+=num(e.cashDelta)}});
+  return {bank,cash,total:bank+cash,events};
+}
+function renderAccounts(){
+  const a=accountBalances(month),total=a.total,bankPct=total>0?a.bank/total*100:0,cashPct=total>0?a.cash/total*100:0;
+  $('#accountTotal').textContent=fmt(total);$('#bankBalance').textContent=fmt(a.bank);$('#cashBalance').textContent=fmt(a.cash);
+  $('#bankShare').textContent=bankPct.toFixed(1)+'% of total';$('#cashShare').textContent=cashPct.toFixed(1)+'% of total';
+  const tx=S.accountTxs.filter(t=>t.date&&t.date.slice(0,7)===month).sort((x,y)=>y.date.localeCompare(x.date)).slice(0,4);
+  const withdrawals=tx.filter(t=>t.kind==='transfer'&&t.direction==='bank_cash').reduce((s,t)=>s+num(t.amount),0);
+  $('#withdrawalSummary').textContent='Withdrawals this month '+fmt(withdrawals);
+  $('#accountActivityList').innerHTML=tx.length?tx.map(t=>`<div class="account-event"><span>${esc(t.date)} · ${t.kind==='injection'?'Cash injection':t.direction==='bank_cash'?'Bank → Cash':'Cash → Bank'}</span><b>${fmt(t.amount)}</b></div>`).join(''):'No transfers or injections recorded this month.';
+}
 function reset(){for(const k in memo)delete memo[k]}
 function status(c,a){const b=num(c.budget);
   if(c.type==='commit'){if(!b&&!a)return['–','p-mute'];if(!a)return['Pending','p-warn'];if(a<b-0.005)return['Part paid','p-warn'];if(Math.abs(a-b)<0.005)return['Paid','p-ok'];return['Over budget','p-bad']}
@@ -425,7 +486,7 @@ function bar(v,b,color){const p=b>0?Math.min(100,v/b*100):(v>0?100:0);const col=
 function kpiHTML(c){return `
    <div class="card kpi"><div class="lab">Nett salary</div><div class="val">${fmt0(c.salary)}</div><div class="note">${c.cf||c.inj?'Money in '+fmt0(c.moneyIn)+' (incl. carry fwd'+(c.inj?' + injection':'')+')':'Money in this month'}</div></div>
    <div class="card kpi"><div class="lab">Spent so far</div><div class="val">${fmt0(c.spent)}</div><div class="note">Commitments ${fmt0(c.commitPaid)} · Everyday ${fmt0(c.daily)}</div></div>
-   <div class="card kpi hero"><div class="lab">Balance now</div><div class="val">${fmt(c.balNow)}</div><div class="note">Money in − spent so far</div></div>
+   <div class="card kpi account-panel"><div class="lab">AVAILABLE MONEY</div><div class="account-total" id="accountTotal">RM 0.00</div><div class="sub">Bank + Cash</div><div class="account-split"><div><span class="account-label">🏦 Bank</span><b id="bankBalance">RM 0.00</b><small id="bankShare">0%</small></div><div><span class="account-label">👛 Cash</span><b id="cashBalance">RM 0.00</b><small id="cashShare">0%</small></div></div><div class="account-actions" style="margin-top:10px"><button type="button" class="btn sm ghost" id="accountActionBtn">＋ Transfer / injection</button><button type="button" class="btn sm ghost" id="reconcileBtn">⚖ Reconcile</button></div></div>
    <div class="card kpi safe"><div class="lab">Average per day</div><div class="val ${c.avgDay<0?'neg':'pos'}">${c.remaining?fmt(c.avgDay):'–'}</div><div class="note">${c.remaining?fmt0(c.balNow)+' ÷ '+c.remaining+' day'+(c.remaining===1?'':'s')+' left (incl. today)':(c.k<curKey?'Month ended':'')}</div></div>`}
 function balanceKpiHTML(c){
   const ratio=c.moneyIn>0?Math.max(0,Math.min(1,c.balNow/c.moneyIn)):0;
@@ -433,7 +494,7 @@ function balanceKpiHTML(c){
   return `
    <div class="card kpi"><div class="lab">Nett salary</div><div class="val">${fmt0(c.salary)}</div><div class="note">${c.cf||c.inj?'Money in '+fmt0(c.moneyIn)+' (incl. carry forward'+(c.inj?' + injection':'')+')':'Money in this month'}</div></div>
    <div class="card kpi"><div class="lab">Spent so far</div><div class="val">${fmt0(c.spent)}</div><div class="note">Commitments ${fmt0(c.commitPaid)} · Everyday ${fmt0(c.daily)}</div></div>
-   <div class="card kpi hero"><div class="balance-gauge"><svg viewBox="0 0 100 100" role="img" aria-label="${Math.round(ratio*100)} percent of money remaining"><circle cx="50" cy="50" r="43" fill="none" stroke="currentColor" opacity=".14" stroke-width="9"/><circle cx="50" cy="50" r="43" fill="none" stroke="white" stroke-width="9" stroke-linecap="round" stroke-dasharray="${circumference}" stroke-dashoffset="${offset}" transform="rotate(-90 50 50)"/></svg><div class="gauge-copy"><div class="lab">Balance now</div><div class="val">${fmt(c.balNow)}</div><div class="note">${fmt0(c.spent)} spent of ${fmt0(c.moneyIn)} · ${Math.round(ratio*100)}% remaining</div></div></div></div>
+   <div class="card kpi account-panel"><div class="lab">AVAILABLE MONEY</div><div class="account-total" id="accountTotal">RM 0.00</div><div class="sub">Bank + Cash</div><div class="account-split"><div><span class="account-label">🏦 Bank</span><b id="bankBalance">RM 0.00</b><small id="bankShare">0%</small></div><div><span class="account-label">👛 Cash</span><b id="cashBalance">RM 0.00</b><small id="cashShare">0%</small></div></div><div class="account-actions" style="margin-top:10px"><button type="button" class="btn sm ghost" id="accountActionBtn">＋ Transfer / injection</button><button type="button" class="btn sm ghost" id="reconcileBtn">⚖ Reconcile</button></div></div>
    <div class="card kpi safe"><div class="lab">Average per day</div><div class="val ${c.avgDay<0?'neg':'pos'}">${c.remaining?fmt(c.avgDay):'–'}</div><div class="note">${c.remaining?fmt0(c.balNow)+' ÷ '+c.remaining+' day'+(c.remaining===1?'':'s')+' left (incl. today)':(c.k<curKey?'Month ended':'')}</div></div>`;
 }
 function flowHTML(c){return `
@@ -462,6 +523,7 @@ function renderDashboard(){
     <div class="row" style="align-items:flex-end"><div><label for="qSal">Nett salary (RM)</label><input id="qSal" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></div><div style="flex:0 0 auto"><button type="button" class="btn" id="qSalSave">Save</button></div></div>
     <label style="display:flex;gap:8px;align-items:center;font-weight:500;color:var(--ink)"><input type="checkbox" id="qSalDef" checked style="width:auto"> Use as default for future months</label></div>`;
   $('#kpis').innerHTML=layout==='balance'?balanceKpiHTML(c):kpiHTML(c);
+  renderAccounts();
   let pn='';if(c.elapsed>0&&c.remaining>0&&c.moneyIn>0){const pace=c.daily/c.elapsed*c.days;pn=pace>c.everydayAllowance?`<span class="neg">Pace ${fmt0(pace)} – over by ${fmt0(pace-c.everydayAllowance)}</span>`:`<span class="pos">On track · projected ${fmt0(pace)}</span>`}
   $('#paceNote').innerHTML=pn;
   $('#dailyChart').innerHTML=dailyBars(c);
@@ -597,7 +659,7 @@ function renderExtraInsights(){
  $('#billCalendar').innerHTML=bills.length?bills.map(b=>`<div class="catrow"><div class="h"><span><span class="dot" style="background:${b.x.color}"></span>${esc(b.x.name)}</span><b>${b.paid>=num(b.x.budget)?'Paid':fmt(Math.max(0,num(b.x.budget)-b.paid))+' due'}</b></div><div class="sub">Monthly planned amount ${fmt(b.x.budget)}</div></div>`).join(''):'<div class="empty">Set monthly commitment budgets to see planned bills here.</div>';
 }
 function renderReports(){$('#report').innerHTML=$('#repType').value==='year'?reportYearHTML():reportMonthHTML(month)}
-function renderSettings(){$('#sSalary').value=num(S.settings.salary)>0?S.settings.salary:'';$('#sStart').value=S.settings.start;$('#sOpen').value=S.settings.opening;$('#sMethods').value=S.settings.methods.join(', ');$('#sReminderOn').checked=S.settings.dailyReminderEnabled!==false;$('#sReminderTime').value=S.settings.dailyReminderTime||'22:00';$('#sWelcomeOn').checked=S.settings.welcomeEnabled!==false;$('#sWelcomeName').value=S.settings.welcomeName||''}
+function renderSettings(){$('#sSalary').value=num(S.settings.salary)>0?S.settings.salary:'';$('#sStart').value=S.settings.start;$('#sOpen').value=S.settings.opening;$('#sOpenBank').value=S.settings.openingBank||0;$('#sOpenCash').value=S.settings.openingCash||0;$('#sMethods').value=S.settings.methods.join(', ');$('#sReminderOn').checked=S.settings.dailyReminderEnabled!==false;$('#sReminderTime').value=S.settings.dailyReminderTime||'22:00';$('#sWelcomeOn').checked=S.settings.welcomeEnabled!==false;$('#sWelcomeName').value=S.settings.welcomeName||''}
 const TITLES={dashboard:['Dashboard','Your month at a glance'],expenses:['Expenses','Every payment for the selected month'],budget:['Budget','Income, commitments and category budgets'],reports:['Reports','Print or export a summary'],insights:['Financial insights','Patterns and spending observations'],settings:['Settings','Defaults, backup and data']};
 function renderWelcome(){const enabled=S.settings.welcomeEnabled!==false;const name=(S.settings.welcomeName||'').trim();$('#welcomeArea').style.display=enabled?'flex':'none';$('#welcomeText').textContent=name?'Welcome, '+name:'Welcome!'}
 function render(){now=new Date();curKey=ym(now);reset();renderWelcome();$('#mLabel').textContent=mName(month);$('#pageTitle').textContent=TITLES[view][0];$('#pageSub').textContent=TITLES[view][1];
@@ -621,6 +683,7 @@ function openExp(id){editId=id||null;const e=id?S.exp.find(x=>x.id===id):null;
   $('#eDate').value=e?e.date:(todayISO().slice(0,7)===month?todayISO():month+'-01');
   $('#eExpenseMonth').value=e?(e.expenseMonth||(e.date||'').slice(0,7)):month;
   $('#eMethod').innerHTML=S.settings.methods.map(m=>`<option>${esc(m)}</option>`).join('');if(e)$('#eMethod').value=e.method;
+  const inferred=e?(e.account||(String(e.method||'').toLowerCase().includes('cash')?'cash':'bank')):(S.settings.lastAccount||'cash');$('#eAccount').value=inferred;
   selCat=e?e.cat:(S.cats.find(c=>c.type!=='commit')||S.cats[0]||{}).id;
   const ordered=S.cats.filter(c=>c.type!=='commit').concat(S.cats.filter(c=>c.type==='commit'));
   $('#eChips').innerHTML=ordered.map(c=>`<button type="button" class="chip${c.id===selCat?' on':''}" data-chip="${c.id}">${esc(c.name)}</button>`).join('');
@@ -640,13 +703,30 @@ $('#expForm').addEventListener('submit',ev=>{ev.preventDefault();
   const prev=editId?S.exp.find(x=>x.id===editId):null;
   const duplicate=S.exp.find(x=>x.id!==(prev&&prev.id)&&x.date===d&&x.cat===selCat&&Math.abs(num(x.amount)-amt)<0.005&&(x.desc||'').trim().toLowerCase()==($('#eDesc').value||'').trim().toLowerCase());
   if(duplicate&&!confirm('Possible duplicate: same date, category, amount and description already exists. Save another anyway?'))return;
-  const rec={id:editId||uid(),date:d,expenseMonth,cat:selCat,desc:$('#eDesc').value.trim(),amount:amt,method:$('#eMethod').value};
+  const account=$('#eAccount').value;S.settings.lastAccount=account;
+  const rec={id:editId||uid(),date:d,expenseMonth,cat:selCat,desc:$('#eDesc').value.trim(),amount:amt,method:$('#eMethod').value,account};
   if(prev&&prev.hasR)rec.hasR=true;
   if(pendingImg){rec.hasR=true;const k=rec.id,img=pendingImg;RDB.put(k,img).catch(()=>{toast('Saved, but receipt image could not be stored');const x=S.exp.find(y=>y.id===k);if(x){delete x.hasR;save()}})}
   pendingImg=null;
   if(editId){const i=S.exp.findIndex(x=>x.id===editId);S.exp[i]=rec}else S.exp.push(rec);
   save();const wasEdit=!!editId;closeExp();if(expenseMonth!==month)month=expenseMonth;render();
   toast(wasEdit?'Expense updated':'Expense added ✓',wasEdit?null:()=>{S.exp=S.exp.filter(x=>x.id!==rec.id);RDB.del(rec.id).catch(()=>{});save();render();toast('Expense removed')})});
+function openAccountModal(){ $('#aAmount').value='';$('#aDate').value=todayISO();$('#aDesc').value='';$('#aErr').textContent='';$('#aType').value='transfer';syncAccountModal();$('#accountModal').classList.add('show') }
+function syncAccountModal(){const inj=$('#aType').value==='injection';$('#aDirectionWrap').style.display=inj?'none':'block';$('#aSourceWrap').style.display=inj?'block':'none';$('#accountModalTitle').textContent=inj?'Add cash injection':'Record bank / cash transfer'}
+$('#accountActionBtn').addEventListener('click',openAccountModal);
+$('#settingsCashInjection').addEventListener('click',()=>{openAccountModal();$('#aType').value='injection';syncAccountModal()});
+$('#aType').addEventListener('change',syncAccountModal);
+$('#aCancel').addEventListener('click',()=>$('#accountModal').classList.remove('show'));
+$('#accountModal').addEventListener('click',e=>{if(e.target.id==='accountModal')$('#accountModal').classList.remove('show')});
+$('#accountForm').addEventListener('submit',e=>{e.preventDefault();const amount=Math.round(num($('#aAmount').value)*100)/100,date=$('#aDate').value;if(!(amount>0)||!date){$('#aErr').textContent='Enter a valid amount and date.';return}
+ const kind=$('#aType').value,tx={id:uid(),date,kind,amount,desc:$('#aDesc').value.trim()};
+ if(kind==='injection'){tx.account='cash';tx.source=$('#aSource').value;tx.label='Cash injection'}else{tx.direction=$('#aDirection').value;tx.label=tx.direction==='bank_cash'?'Bank → Cash':'Cash → Bank'}
+ S.accountTxs.push(tx);save();$('#accountModal').classList.remove('show');render();toast(kind==='injection'?'Cash injection recorded':'Transfer recorded')});
+$('#reconcileBtn').addEventListener('click',()=>{const a=accountBalances(month);$('#rBank').value=a.bank.toFixed(2);$('#rCash').value=a.cash.toFixed(2);$('#rDiff').textContent='Enter the actual amounts from your bank app and wallet.';$('#reconcileModal').classList.add('show')});
+$('#rCancel').addEventListener('click',()=>$('#reconcileModal').classList.remove('show'));
+$('#reconcileModal').addEventListener('click',e=>{if(e.target.id==='reconcileModal')$('#reconcileModal').classList.remove('show')});
+$('#reconcileForm').addEventListener('submit',e=>{e.preventDefault();const a=accountBalances(month),db=num($('#rBank').value),dc=num($('#rCash').value);const diffB=db-a.bank,diffC=dc-a.cash;
+ S.accountTxs.push({id:uid(),date:todayISO(),kind:'adjustment',bankDelta:diffB,cashDelta:diffC,amount:Math.abs(diffB)+Math.abs(diffC),label:'Reconciliation adjustment',desc:'Balance correction'});save();$('#reconcileModal').classList.remove('show');render();toast('Reconciliation adjustment saved')});
 $('#eCancel').addEventListener('click',()=>closeExp());$('#expModal').addEventListener('click',e=>{if(e.target.id==='expModal')closeExp()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeExp();$('#viewer').classList.remove('show')}});
 
@@ -771,6 +851,7 @@ function collectCats(){$$('#catBody tr').forEach(tr=>{const c=catById(tr.dataset
 $('#saveCats').addEventListener('click',()=>{collectCats();save();render();toast('Categories saved')});
 $('#saveSettings').addEventListener('click',()=>{const st=$('#sStart').value;if(!/^\d{4}-\d{2}$/.test(st)){toast('Pick a valid start month');return}
   S.settings.salary=Math.max(0,num($('#sSalary').value));S.settings.start=st;S.settings.opening=num($('#sOpen').value);
+  S.settings.openingBank=num($('#sOpenBank').value);S.settings.openingCash=num($('#sOpenCash').value);
   const ms=$('#sMethods').value.split(',').map(x=>x.trim()).filter(Boolean);S.settings.methods=ms.length?ms:['Cash'];
   S.settings.dailyReminderEnabled=$('#sReminderOn').checked;S.settings.dailyReminderTime=$('#sReminderTime').value||'22:00';
   S.settings.welcomeEnabled=$('#sWelcomeOn').checked;S.settings.welcomeName=$('#sWelcomeName').value.trim();
