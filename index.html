@@ -219,7 +219,7 @@ main{padding-top:26px}
 @media(max-width:560px){.dash-switch{gap:8px}.dash-switch-label{width:100%}.dash-switch-hint{width:100%;margin:0}.dash-switch-options{width:100%}.dash-switch-options button{flex:1} .balance-gauge{min-height:92px}#v-dashboard.mode-analytics #kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 
-/* Daily spending monitor inside the compact daily-allowance card */
+/* Daily spending monitor inside the daily-allowance card */
 #kpis>.kpi.safe{background:linear-gradient(145deg,var(--card),var(--chip));}
 .safe-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .safe-heading .pill{flex:0 0 auto}
@@ -228,17 +228,15 @@ main{padding-top:26px}
 .monitor-grid{display:grid;grid-template-columns:1fr 1fr;gap:0}
 .monitor-grid>div{display:flex;flex-direction:column;gap:3px;min-width:0;padding:7px 8px 7px 0}
 .monitor-grid>div:nth-child(even){border-left:1px solid var(--line);padding-left:10px}
-.monitor-grid>div:nth-child(n+3){border-top:1px solid var(--line)}
 .monitor-grid small{font-size:10px;line-height:1.2;color:var(--mute)}
 .monitor-grid b{font-size:clamp(12px,2.7vw,15px);line-height:1.25;overflow-wrap:anywhere}
-.account-split b{white-space:nowrap;overflow-wrap:normal;word-break:normal;font-size:clamp(11px,2.7vw,16px);letter-spacing:-.035em}
 @media(max-width:720px){
   .daily-monitor{margin-top:9px;padding-top:7px}
   .monitor-grid>div{padding-top:6px;padding-bottom:6px}
   .monitor-grid small{font-size:9px}
   .monitor-grid b{font-size:clamp(11px,2.6vw,14px)}
-  .account-split b{font-size:clamp(10px,2.65vw,14px)}
 }
+
 </style>
 </head>
 <body>
@@ -635,13 +633,11 @@ function renderDashboard(){
   if(layout==='balance'){
     const todayKey=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
     const spentToday=S.exp.filter(e=>(e.expenseMonth||(e.date||'').slice(0,7))===month&&e.date===todayKey).reduce((a,e)=>a+num(e.amount),0);
-    const projected=c.elapsed>0?c.spent/c.elapsed*c.days:c.spent;
+    const allowanceLeft=c.avgDay-spentToday;
     $('#dailyMonitor').innerHTML=`
       <div class="monitor-grid">
         <div><small>Spent today</small><b>${fmt(spentToday)}</b></div>
-        <div><small>Today's allowance left</small><b class="${c.safePerDay<0?'neg':'pos'}">${fmt(c.safePerDay)}</b></div>
-        <div><small>Month spending so far</small><b>${fmt(c.spent)}</b></div>
-        <div><small>Projected month-end</small><b>${fmt(projected)}</b></div>
+        <div><small>Today's allowance left</small><b class="${allowanceLeft<0?'neg':'pos'}">${fmt(allowanceLeft)}</b></div>
       </div>`;
   }
   renderAccounts();
