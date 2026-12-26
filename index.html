@@ -218,6 +218,27 @@ main{padding-top:26px}
 #v-dashboard.mode-analytics #dailyChart,#v-dashboard.mode-analytics #donut{min-height:170px}
 @media(max-width:560px){.dash-switch{gap:8px}.dash-switch-label{width:100%}.dash-switch-hint{width:100%;margin:0}.dash-switch-options{width:100%}.dash-switch-options button{flex:1} .balance-gauge{min-height:92px}#v-dashboard.mode-analytics #kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+
+/* Daily spending monitor inside the compact daily-allowance card */
+#kpis>.kpi.safe{background:linear-gradient(145deg,var(--card),var(--chip));}
+.safe-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.safe-heading .pill{flex:0 0 auto}
+#kpis>.kpi.safe .val{margin-top:8px}
+.daily-monitor{margin-top:12px;border-top:1px solid var(--line);padding-top:9px}
+.monitor-grid{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.monitor-grid>div{display:flex;flex-direction:column;gap:3px;min-width:0;padding:7px 8px 7px 0}
+.monitor-grid>div:nth-child(even){border-left:1px solid var(--line);padding-left:10px}
+.monitor-grid>div:nth-child(n+3){border-top:1px solid var(--line)}
+.monitor-grid small{font-size:10px;line-height:1.2;color:var(--mute)}
+.monitor-grid b{font-size:clamp(12px,2.7vw,15px);line-height:1.25;overflow-wrap:anywhere}
+.account-split b{white-space:nowrap;overflow-wrap:normal;word-break:normal;font-size:clamp(11px,2.7vw,16px);letter-spacing:-.035em}
+@media(max-width:720px){
+  .daily-monitor{margin-top:9px;padding-top:7px}
+  .monitor-grid>div{padding-top:6px;padding-bottom:6px}
+  .monitor-grid small{font-size:9px}
+  .monitor-grid b{font-size:clamp(11px,2.6vw,14px)}
+  .account-split b{font-size:clamp(10px,2.65vw,14px)}
+}
 </style>
 </head>
 <body>
@@ -578,10 +599,11 @@ function balanceKpiHTML(c){
     </div>
    </div>
    <div class="card kpi safe">
-    <div class="lab">Average per day available to spend</div>
+    <div class="safe-heading"><div class="lab">Average per day<br>available to spend</div><span class="pill ${c.avgDay>=0?'p-ok':'p-bad'}">${c.avgDay>=0?'✓ On track':'⚠ Over budget'}</span></div>
     <div class="val ${c.avgDay<0?'neg':'pos'}">${c.remaining?fmt(c.avgDay):'–'}</div>
     <div class="note">${c.remaining?fmt0(c.balNow)+' ÷ '+c.remaining+' day'+(c.remaining===1?'':'s')+' left (incl. today)':(c.k<curKey?'Month ended':'')}</div>
     <div class="daily-progress" role="progressbar" aria-label="Monthly balance remaining" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(c.moneyIn>0?Math.max(0,Math.min(1,c.balNow/c.moneyIn))*100:0)}"><i style="width:${c.moneyIn>0?Math.max(0,Math.min(1,c.balNow/c.moneyIn))*100:0}%"></i></div>
+    <div class="daily-monitor" id="dailyMonitor"></div>
    </div>`;
 }
 function flowHTML(c){return `
@@ -610,6 +632,18 @@ function renderDashboard(){
     <div class="row" style="align-items:flex-end"><div><label for="qSal">Nett salary (RM)</label><input id="qSal" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></div><div style="flex:0 0 auto"><button type="button" class="btn" id="qSalSave">Save</button></div></div>
     <label style="display:flex;gap:8px;align-items:center;font-weight:500;color:var(--ink)"><input type="checkbox" id="qSalDef" checked style="width:auto"> Use as default for future months</label></div>`;
   $('#kpis').innerHTML=layout==='balance'?balanceKpiHTML(c):kpiHTML(c);
+  if(layout==='balance'){
+    const todayKey=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+    const spentToday=S.exp.filter(e=>(e.expenseMonth||(e.date||'').slice(0,7))===month&&e.date===todayKey).reduce((a,e)=>a+num(e.amount),0);
+    const projected=c.elapsed>0?c.spent/c.elapsed*c.days:c.spent;
+    $('#dailyMonitor').innerHTML=`
+      <div class="monitor-grid">
+        <div><small>Spent today</small><b>${fmt(spentToday)}</b></div>
+        <div><small>Today's allowance left</small><b class="${c.safePerDay<0?'neg':'pos'}">${fmt(c.safePerDay)}</b></div>
+        <div><small>Month spending so far</small><b>${fmt(c.spent)}</b></div>
+        <div><small>Projected month-end</small><b>${fmt(projected)}</b></div>
+      </div>`;
+  }
   renderAccounts();
   let pn='';if(c.elapsed>0&&c.remaining>0&&c.moneyIn>0){const pace=c.daily/c.elapsed*c.days;pn=pace>c.everydayAllowance?`<span class="neg">Pace ${fmt0(pace)} – over by ${fmt0(pace-c.everydayAllowance)}</span>`:`<span class="pos">On track · projected ${fmt0(pace)}</span>`}
   $('#paceNote').innerHTML=pn;
