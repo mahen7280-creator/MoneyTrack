@@ -419,8 +419,8 @@ if(!S||!Array.isArray(S.cats)||!Array.isArray(S.exp)||!S.settings||typeof S.sett
 // Backward-compatible migration for data saved by older MoneyTrack versions.
 S.months=(S.months&&typeof S.months==='object'&&!Array.isArray(S.months))?S.months:{};
 S.accountTxs=Array.isArray(S.accountTxs)?S.accountTxs:[];
-S.settings.start=(typeof S.settings.start==='string'&&/^\\d{4}-\\d{2}$/.test(S.settings.start))?S.settings.start:curKey;
-S.settings.salary=num(S.settings.salary);
+S.settings.start=(typeof S.settings.start==='string'&&/^\d{4}-\d{2}$/.test(S.settings.start))?S.settings.start:curKey;
+S.settings.salary=(Number.isFinite(parseFloat(S.settings.salary))?parseFloat(S.settings.salary):0);
 if(S.settings.opening==null)S.settings.opening=0;
 if(S.settings.openingBank==null)S.settings.openingBank=0;
 if(S.settings.openingCash==null)S.settings.openingCash=0;
@@ -802,7 +802,7 @@ $('#expForm').addEventListener('submit',ev=>{ev.preventDefault();
   toast(wasEdit?'Expense updated':'Expense added ✓',wasEdit?null:()=>{S.exp=S.exp.filter(x=>x.id!==rec.id);RDB.del(rec.id).catch(()=>{});save();render();toast('Expense removed')})});
 function openAccountModal(){ $('#aAmount').value='';$('#aDate').value=todayISO();$('#aDesc').value='';$('#aErr').textContent='';$('#aType').value='transfer';syncAccountModal();$('#accountModal').classList.add('show') }
 function syncAccountModal(){const inj=$('#aType').value==='injection';$('#aDirectionWrap').style.display=inj?'none':'block';$('#aSourceWrap').style.display=inj?'block':'none';$('#accountModalTitle').textContent=inj?'Add cash injection':'Record bank / cash transfer'}
-$('#accountActionBtn').addEventListener('click',openAccountModal);
+
 $('#settingsCashInjection').addEventListener('click',()=>{openAccountModal();$('#aType').value='injection';syncAccountModal()});
 $('#aType').addEventListener('change',syncAccountModal);
 $('#aCancel').addEventListener('click',()=>$('#accountModal').classList.remove('show'));
@@ -811,7 +811,7 @@ $('#accountForm').addEventListener('submit',e=>{e.preventDefault();const amount=
  const kind=$('#aType').value,tx={id:uid(),date,kind,amount,desc:$('#aDesc').value.trim()};
  if(kind==='injection'){tx.account='cash';tx.source=$('#aSource').value;tx.label='Cash injection'}else{tx.direction=$('#aDirection').value;tx.label=tx.direction==='bank_cash'?'Bank → Cash':'Cash → Bank'}
  S.accountTxs.push(tx);save();$('#accountModal').classList.remove('show');render();toast(kind==='injection'?'Cash injection recorded':'Transfer recorded')});
-$('#reconcileBtn').addEventListener('click',()=>{const a=accountBalances(month);$('#rBank').value=a.bank.toFixed(2);$('#rCash').value=a.cash.toFixed(2);$('#rDiff').textContent='Enter the actual amounts from your bank app and wallet.';$('#reconcileModal').classList.add('show')});
+
 $('#rCancel').addEventListener('click',()=>$('#reconcileModal').classList.remove('show'));
 $('#reconcileModal').addEventListener('click',e=>{if(e.target.id==='reconcileModal')$('#reconcileModal').classList.remove('show')});
 $('#reconcileForm').addEventListener('submit',e=>{e.preventDefault();const a=accountBalances(month),db=num($('#rBank').value),dc=num($('#rCash').value);const diffB=db-a.bank,diffC=dc-a.cash;
@@ -897,6 +897,17 @@ function applyScan(r,raw){
 ['#camIn','#galIn'].forEach(id=>$(id).addEventListener('change',ev=>{const f=ev.target.files&&ev.target.files[0];ev.target.value='';scanFile(f)}));
 $('#viewer').addEventListener('click',()=>$('#viewer').classList.remove('show'));
 $('#catClose').addEventListener('click',()=>$('#catModal').classList.remove('show'));$('#catModal').addEventListener('click',ev=>{if(ev.target===$('#catModal'))$('#catModal').classList.remove('show')});
+document.addEventListener('click',ev=>{
+  if(ev.target.closest('#accountActionBtn')){openAccountModal();return}
+  if(ev.target.closest('#reconcileBtn')){
+    const a=accountBalances(month);
+    $('#rBank').value=a.bank.toFixed(2);
+    $('#rCash').value=a.cash.toFixed(2);
+    $('#rDiff').textContent='Enter the actual balances shown by your bank and the cash you physically have.';
+    $('#reconcileModal').classList.add('show');
+    return;
+  }
+});
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-catdetail]');if(b)categoryDetail(b.dataset.catdetail)});document.addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches('[data-catdetail]')){ev.preventDefault();categoryDetail(ev.target.dataset.catdetail)}});
 
 function payCommit(id){const c=catById(id),cur=calc(month);const pend=Math.max(0,num(c.budget)-(cur.byCat[id]||0));if(pend<=0.005)return null;
