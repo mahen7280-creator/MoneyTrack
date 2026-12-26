@@ -200,6 +200,16 @@ main{padding-top:26px}
       <span class="dash-switch-hint">Your choice is saved on this device</span>
     </div>
     <div class="grid k4" id="kpis"></div>
+    <div class="card account-panel" id="accountPanel" style="margin-top:12px">
+      <div class="account-head">
+        <div><div class="lab">AVAILABLE MONEY</div><div class="account-total" id="accountTotal">RM 0.00</div><div class="sub">Bank + Cash · combined tracked balances</div></div>
+        <div class="account-actions"><button type="button" class="btn sm ghost" id="accountActionBtn">＋ Transfer / injection</button><button type="button" class="btn sm ghost" id="reconcileBtn">⚖ Reconcile</button></div>
+      </div>
+      <div class="account-split">
+        <div><span class="account-label">🏦 Bank</span><b id="bankBalance">RM 0.00</b><small id="bankShare">0% of total</small></div>
+        <div><span class="account-label">👛 Cash</span><b id="cashBalance">RM 0.00</b><small id="cashShare">0% of total</small></div>
+      </div>
+    </div>
     <div class="card account-activity" id="accountActivity" style="margin-top:12px"><h3>Account activity <span class="sub" id="withdrawalSummary"></span></h3><div id="accountActivityList" class="sub">No transfers or injections recorded yet.</div></div>
     <div class="grid c2 dash-group" id="dashCommitFlow" style="margin-top:14px">
       <div class="card"><h3>Commitments <span><button type="button" class="btn sm ghost" id="payAllBtn">✓ Mark all pending as paid</button></span></h3><div id="commitList"></div></div>
@@ -447,6 +457,7 @@ function accountBalances(untilMonth){
   return {bank,cash,total:bank+cash,events};
 }
 function renderAccounts(){
+  if(!$('#accountTotal'))return;
   const a=accountBalances(month),total=a.total,bankPct=total>0?a.bank/total*100:0,cashPct=total>0?a.cash/total*100:0;
   $('#accountTotal').textContent=fmt(total);$('#bankBalance').textContent=fmt(a.bank);$('#cashBalance').textContent=fmt(a.cash);
   $('#bankShare').textContent=bankPct.toFixed(1)+'% of total';$('#cashShare').textContent=cashPct.toFixed(1)+'% of total';
