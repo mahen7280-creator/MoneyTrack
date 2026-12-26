@@ -269,6 +269,12 @@ main{padding-top:26px}
 
   <section class="view" id="v-expenses">
     <div class="card">
+      <h3>Account tools</h3>
+      <div class="tools" style="margin-bottom:12px">
+        <button type="button" class="btn" id="accountActionBtn">↔ Transfer / cash injection</button>
+        <button type="button" class="btn ghost" id="reconcileBtn">⚖ Reconcile balances</button>
+      </div>
+      <p class="sub" style="margin:0 0 14px">Transfer money between Bank and Cash, record extra cash received, or compare MoneyTrack with your actual balances.</p>
       <div class="tools">
         <input id="fSearch" placeholder="🔍 Search description…" aria-label="Search">
         <select id="fCat" aria-label="Category filter"></select>
@@ -548,10 +554,6 @@ function kpiHTML(c){return `
       <div><span class="account-label">🏦 Bank</span><b id="bankBalance">RM 0.00</b><small id="bankShare">0%</small></div>
       <div><span class="account-label">👛 Cash</span><b id="cashBalance">RM 0.00</b><small id="cashShare">0%</small></div>
     </div>
-    <div class="account-actions">
-      <button type="button" class="btn sm ghost" id="accountActionBtn">↔ Transfer / injection</button>
-      <button type="button" class="btn sm ghost" id="reconcileBtn">⚖ Reconcile</button>
-    </div>
    </div>
    <div class="card kpi safe">
     <div class="lab">Average per day available to spend</div>
@@ -573,10 +575,6 @@ function balanceKpiHTML(c){
     <div class="account-split">
       <div><span class="account-label">🏦 Bank</span><b id="bankBalance">RM 0.00</b><small id="bankShare">0%</small></div>
       <div><span class="account-label">👛 Cash</span><b id="cashBalance">RM 0.00</b><small id="cashShare">0%</small></div>
-    </div>
-    <div class="account-actions">
-      <button type="button" class="btn sm ghost" id="accountActionBtn">↔ Transfer / injection</button>
-      <button type="button" class="btn sm ghost" id="reconcileBtn">⚖ Reconcile</button>
     </div>
    </div>
    <div class="card kpi safe">
