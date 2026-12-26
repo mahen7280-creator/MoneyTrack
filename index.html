@@ -118,6 +118,25 @@ main{padding-top:26px}
 @media(max-width:720px){main{padding-top:14px}.top h1{font-size:23px}.card{border-radius:16px}.kpi .val{font-size:21px}}
 
 
+
+/* Compact paired Available Money + Average Per Day KPI cards */
+#kpis{align-items:stretch}
+#kpis>.kpi{height:100%;box-sizing:border-box}
+#kpis>.kpi.account-panel,#kpis>.kpi.safe{min-height:100%;display:flex;flex-direction:column}
+#kpis>.kpi.safe{justify-content:flex-start}
+#kpis>.kpi.account-panel .account-actions{margin-top:auto!important;padding-top:12px}
+@media(max-width:720px){
+  #kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #kpis>.kpi.account-panel,#kpis>.kpi.safe{min-height:100%;padding:13px}
+  #kpis>.kpi.account-panel .account-total{font-size:23px}
+  #kpis>.kpi.account-panel .account-split{gap:7px}
+  #kpis>.kpi.account-panel .account-split>div+div{padding-left:8px}
+  #kpis>.kpi.account-panel .account-split b{font-size:15px;overflow-wrap:anywhere}
+  #kpis>.kpi.account-panel .account-actions{gap:5px}
+  #kpis>.kpi.account-panel .account-actions .btn{flex:1;min-width:0;padding:7px 5px;font-size:11px}
+  #kpis>.kpi.safe .val{font-size:23px}
+}
+
 /* Bank + Cash account tracker */
 .account-panel{background:linear-gradient(135deg,var(--card),var(--chip));border:1px solid var(--line)}
 .account-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
@@ -200,17 +219,6 @@ main{padding-top:26px}
       <span class="dash-switch-hint">Your choice is saved on this device</span>
     </div>
     <div class="grid k4" id="kpis"></div>
-    <div class="card account-panel" id="accountPanel" style="margin-top:12px">
-      <div class="account-head">
-        <div><div class="lab">AVAILABLE MONEY</div><div class="account-total" id="accountTotal">RM 0.00</div><div class="sub">Bank + Cash · combined tracked balances</div></div>
-        <div class="account-actions"><button type="button" class="btn sm ghost" id="accountActionBtn">＋ Transfer / injection</button><button type="button" class="btn sm ghost" id="reconcileBtn">⚖ Reconcile</button></div>
-      </div>
-      <div class="account-split">
-        <div><span class="account-label">🏦 Bank</span><b id="bankBalance">RM 0.00</b><small id="bankShare">0% of total</small></div>
-        <div><span class="account-label">👛 Cash</span><b id="cashBalance">RM 0.00</b><small id="cashShare">0% of total</small></div>
-      </div>
-    </div>
-    <div class="card account-activity" id="accountActivity" style="margin-top:12px"><h3>Account activity <span class="sub" id="withdrawalSummary"></span></h3><div id="accountActivityList" class="sub">No transfers or injections recorded yet.</div></div>
     <div class="grid c2 dash-group" id="dashCommitFlow" style="margin-top:14px">
       <div class="card"><h3>Commitments <span><button type="button" class="btn sm ghost" id="payAllBtn">✓ Mark all pending as paid</button></span></h3><div id="commitList"></div></div>
       <div class="card"><h3>Balance flow</h3><div class="flow" id="flow"></div></div>
@@ -457,14 +465,9 @@ function accountBalances(untilMonth){
   return {bank,cash,total:bank+cash,events};
 }
 function renderAccounts(){
-  if(!$('#accountTotal'))return;
   const a=accountBalances(month),total=a.total,bankPct=total>0?a.bank/total*100:0,cashPct=total>0?a.cash/total*100:0;
   $('#accountTotal').textContent=fmt(total);$('#bankBalance').textContent=fmt(a.bank);$('#cashBalance').textContent=fmt(a.cash);
   $('#bankShare').textContent=bankPct.toFixed(1)+'% of total';$('#cashShare').textContent=cashPct.toFixed(1)+'% of total';
-  const tx=S.accountTxs.filter(t=>t.date&&t.date.slice(0,7)===month).sort((x,y)=>y.date.localeCompare(x.date)).slice(0,4);
-  const withdrawals=tx.filter(t=>t.kind==='transfer'&&t.direction==='bank_cash').reduce((s,t)=>s+num(t.amount),0);
-  $('#withdrawalSummary').textContent='Withdrawals this month '+fmt(withdrawals);
-  $('#accountActivityList').innerHTML=tx.length?tx.map(t=>`<div class="account-event"><span>${esc(t.date)} · ${t.kind==='injection'?'Cash injection':t.direction==='bank_cash'?'Bank → Cash':'Cash → Bank'}</span><b>${fmt(t.amount)}</b></div>`).join(''):'No transfers or injections recorded this month.';
 }
 function reset(){for(const k in memo)delete memo[k]}
 function status(c,a){const b=num(c.budget);
