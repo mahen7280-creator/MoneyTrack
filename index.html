@@ -384,10 +384,10 @@ main{padding-top:26px}
     <div id="scanBox" aria-live="polite"></div>
     <label for="eAmt">Amount (RM)</label><input id="eAmt" class="amount-in" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="0.00">
     <label>Category</label><div class="chips" id="eChips"></div>
-    <div class="row"><div><label for="eDate">Payment date</label><input id="eDate" type="date" required></div>
+    <div class="row"><div><label for="eDate">Payment date (actual date paid)</label><input id="eDate" type="date" required></div>
     <div><label for="eExpenseMonth">Expense month</label><input id="eExpenseMonth" type="month" required></div></div>
     <div class="row"><div><label for="eAccount">Paid from</label><select id="eAccount"><option value="cash">Cash</option><option value="bank">Bank</option></select></div><div><label for="eMethod">Payment method</label><select id="eMethod"></select></div></div>
-    <div class="muted" style="font-size:12px;margin-top:-4px">Use the month the expense belongs to, even if you paid it earlier.</div>
+    <div class="muted" style="font-size:12px;margin-top:-4px">Payment date can be before the expense month. Example: paid on 24 Dec 2026, select January 2027 as the expense month. The expense is reported in January, while the payment date records when the money actually left your account.</div>
     <label for="eDesc">Description</label><input id="eDesc" placeholder="e.g. Lotus's groceries" maxlength="120">
     <div id="eErr" class="neg" style="margin-top:8px;font-size:13px" aria-live="polite"></div>
     <div class="row" style="margin-top:16px"><button type="button" class="btn ghost" id="eCancel">Cancel</button><button type="submit" class="btn">Save</button></div>
@@ -767,7 +767,7 @@ let editId=null,selCat=null,pendingImg=null;
 function openExp(id){editId=id||null;const e=id?S.exp.find(x=>x.id===id):null;
   $('#expTitle').textContent=e?'Edit expense':'Add expense';
   $('#eAmt').value=e?e.amount:'';$('#eDesc').value=e?e.desc:'';
-  $('#eDate').value=e?e.date:(todayISO().slice(0,7)===month?todayISO():month+'-01');
+  $('#eDate').value=e?e.date:todayISO();
   $('#eExpenseMonth').value=e?(e.expenseMonth||(e.date||'').slice(0,7)):month;
   $('#eMethod').innerHTML=S.settings.methods.map(m=>`<option>${esc(m)}</option>`).join('');if(e)$('#eMethod').value=e.method;
   const inferred=e?(e.account||(String(e.method||'').toLowerCase().includes('cash')?'cash':'bank')):(S.settings.lastAccount||'cash');$('#eAccount').value=inferred;
