@@ -21,6 +21,9 @@ nav.side{width:220px;align-self:flex-start;background:linear-gradient(180deg,#1f
 .nav-btn:hover{background:rgba(255,255,255,.12)}.nav-btn.active{background:#fff;color:#1f3a93;font-weight:600}
 main{flex:1;padding:22px 26px 90px;min-width:0}
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.welcome-area{display:flex;align-items:center;gap:9px;margin-left:auto;color:var(--ink);font-weight:650;font-size:14px;white-space:nowrap}
+.welcome-bell{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:11px;background:var(--chip);font-size:17px}
+@media(max-width:560px){.welcome-area{font-size:12px}.welcome-bell{width:30px;height:30px}.top{gap:8px}}
 .top h1{margin:0;font-size:22px}.sub{color:var(--mute);font-size:13px}
 .monthnav{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px}
 .monthnav button{border:0;background:none;padding:6px 10px;cursor:pointer;border-radius:8px}.monthnav button:hover{background:var(--chip)}
@@ -165,6 +168,7 @@ main{padding-top:26px}
 <main>
   <div class="top">
     <div><h1 id="pageTitle">Dashboard</h1><div class="sub" id="pageSub"></div></div>
+    <div id="welcomeArea" class="welcome-area" aria-live="polite"><span id="welcomeText">Welcome!</span><span class="welcome-bell" aria-hidden="true">🔔</span></div>
     <div style="display:flex;gap:8px;align-items:center" class="noprint">
       <div class="monthnav"><button id="mPrev" aria-label="Previous month">◀</button><b id="mLabel"></b><button id="mNext" aria-label="Next month">▶</button></div>
       <button class="btn ghost" id="themeBtn" title="Toggle theme" aria-label="Toggle theme">🌓</button>
@@ -258,6 +262,16 @@ main{padding-top:26px}
         <label for="sStart">Tracking start month</label><input id="sStart" type="month">
         <label for="sOpen">Opening carry forward for start month (RM)</label><input id="sOpen" type="number" inputmode="decimal" step="0.01">
         <label for="sMethods">Payment methods (comma separated)</label><input id="sMethods">
+        <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+        <h3>Personal greeting</h3>
+        <label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input id="sWelcomeOn" type="checkbox" style="width:auto;margin:0"> Show greeting on dashboard</label>
+        <label for="sWelcomeName">Your name</label><input id="sWelcomeName" type="text" maxlength="32" autocomplete="given-name" placeholder="Enter your name">
+        <p class="sub">Shows “Welcome, [name]” beside the notification bell. You can edit the name or hide the greeting anytime.</p>
+        <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+        <h3>Daily reminder</h3>
+        <label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input id="sReminderOn" type="checkbox" style="width:auto;margin:0"> Enable daily check-in reminder</label>
+        <label for="sReminderTime">Reminder time</label><input id="sReminderTime" type="time" value="22:00">
+        <p class="sub">Default: 10:00 PM. Reminds you to record today's expenses and check your balances.</p>
         <button type="button" class="btn" style="margin-top:12px" id="saveSettings">Save settings</button>
       </div>
       <div class="card">
@@ -319,6 +333,25 @@ function defaults(){
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
 if(!S||!S.cats||!S.exp||!S.settings)S=defaults();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Could not save – storage blocked')}}
+
+/* Daily reminder runs while the MoneyTrack page is open. Reliable delivery
+   with the browser fully closed requires a push-notification service. */
+function checkDailyReminder(){
+  if(!S.settings||S.settings.dailyReminderEnabled===false)return;
+  const time=S.settings.dailyReminderTime||'22:00';
+  if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time))return;
+  const now=new Date(),today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+  const current=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  if(current<time||S.settings.lastDailyReminderDate===today)return;
+  S.settings.lastDailyReminderDate=today;save();
+  const title='MoneyTrack – Daily check-in';
+  const body="Have you recorded today's expenses? Check your bank and cash balances.";
+  if('Notification' in window&&Notification.permission==='granted'){
+    try{const n=new Notification(title,{body,tag:'moneytrack-daily-'+today});n.onclick=()=>{window.focus();n.close()};return}catch(e){}
+  }
+  if(typeof toast==='function')toast(body);
+}
+function startDailyReminder(){checkDailyReminder();if(window._moneyTrackReminderTimer)clearInterval(window._moneyTrackReminderTimer);window._moneyTrackReminderTimer=setInterval(checkDailyReminder,30000)}
 let month=curKey, view='dashboard';
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
@@ -564,9 +597,10 @@ function renderExtraInsights(){
  $('#billCalendar').innerHTML=bills.length?bills.map(b=>`<div class="catrow"><div class="h"><span><span class="dot" style="background:${b.x.color}"></span>${esc(b.x.name)}</span><b>${b.paid>=num(b.x.budget)?'Paid':fmt(Math.max(0,num(b.x.budget)-b.paid))+' due'}</b></div><div class="sub">Monthly planned amount ${fmt(b.x.budget)}</div></div>`).join(''):'<div class="empty">Set monthly commitment budgets to see planned bills here.</div>';
 }
 function renderReports(){$('#report').innerHTML=$('#repType').value==='year'?reportYearHTML():reportMonthHTML(month)}
-function renderSettings(){$('#sSalary').value=num(S.settings.salary)>0?S.settings.salary:'';$('#sStart').value=S.settings.start;$('#sOpen').value=S.settings.opening;$('#sMethods').value=S.settings.methods.join(', ')}
+function renderSettings(){$('#sSalary').value=num(S.settings.salary)>0?S.settings.salary:'';$('#sStart').value=S.settings.start;$('#sOpen').value=S.settings.opening;$('#sMethods').value=S.settings.methods.join(', ');$('#sReminderOn').checked=S.settings.dailyReminderEnabled!==false;$('#sReminderTime').value=S.settings.dailyReminderTime||'22:00';$('#sWelcomeOn').checked=S.settings.welcomeEnabled!==false;$('#sWelcomeName').value=S.settings.welcomeName||''}
 const TITLES={dashboard:['Dashboard','Your month at a glance'],expenses:['Expenses','Every payment for the selected month'],budget:['Budget','Income, commitments and category budgets'],reports:['Reports','Print or export a summary'],insights:['Financial insights','Patterns and spending observations'],settings:['Settings','Defaults, backup and data']};
-function render(){now=new Date();curKey=ym(now);reset();$('#mLabel').textContent=mName(month);$('#pageTitle').textContent=TITLES[view][0];$('#pageSub').textContent=TITLES[view][1];
+function renderWelcome(){const enabled=S.settings.welcomeEnabled!==false;const name=(S.settings.welcomeName||'').trim();$('#welcomeArea').style.display=enabled?'flex':'none';$('#welcomeText').textContent=name?'Welcome, '+name:'Welcome!'}
+function render(){now=new Date();curKey=ym(now);reset();renderWelcome();$('#mLabel').textContent=mName(month);$('#pageTitle').textContent=TITLES[view][0];$('#pageSub').textContent=TITLES[view][1];
   ({dashboard:renderDashboard,expenses:renderExpenses,budget:renderBudget,reports:renderReports,insights:renderInsights,settings:renderSettings})[view]()}
 function go(v){view=v;$$('.view').forEach(e=>e.classList.toggle('active',e.id==='v-'+v));$$('[data-v]').forEach(b=>b.classList.toggle('active',b.dataset.v===v));render();window.scrollTo(0,0)}
 
@@ -737,7 +771,13 @@ function collectCats(){$$('#catBody tr').forEach(tr=>{const c=catById(tr.dataset
 $('#saveCats').addEventListener('click',()=>{collectCats();save();render();toast('Categories saved')});
 $('#saveSettings').addEventListener('click',()=>{const st=$('#sStart').value;if(!/^\d{4}-\d{2}$/.test(st)){toast('Pick a valid start month');return}
   S.settings.salary=Math.max(0,num($('#sSalary').value));S.settings.start=st;S.settings.opening=num($('#sOpen').value);
-  const ms=$('#sMethods').value.split(',').map(x=>x.trim()).filter(Boolean);S.settings.methods=ms.length?ms:['Cash'];save();render();toast('Settings saved')});
+  const ms=$('#sMethods').value.split(',').map(x=>x.trim()).filter(Boolean);S.settings.methods=ms.length?ms:['Cash'];
+  S.settings.dailyReminderEnabled=$('#sReminderOn').checked;S.settings.dailyReminderTime=$('#sReminderTime').value||'22:00';
+  S.settings.welcomeEnabled=$('#sWelcomeOn').checked;S.settings.welcomeName=$('#sWelcomeName').value.trim();
+  save();startDailyReminder();render();toast('Settings saved');
+  if(S.settings.dailyReminderEnabled&&'Notification' in window&&Notification.permission==='default'){
+    Notification.requestPermission().then(permission=>{if(permission==='granted')toast('Daily reminder notifications enabled')});
+  }});
 $('#repType').addEventListener('change',renderReports);$('#printBtn').addEventListener('click',()=>window.print());
 function dl(name,text,type){const b=new Blob([text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 const csvC=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
@@ -754,7 +794,8 @@ $('#restoreIn').addEventListener('change',ev=>{const f=ev.target.files[0];if(!f)
 $('#resetBtn').addEventListener('click',()=>{if(confirm('Delete ALL expenses and settings? Save a backup first if unsure.')){S=defaults();save();month=curKey;render();toast('Reset done')}});
 function applyTheme(){document.documentElement.dataset.theme=S.settings.theme||'light'}
 $('#themeBtn').addEventListener('click',()=>{S.settings.theme=S.settings.theme==='dark'?'light':'dark';save();applyTheme()});
-applyTheme();render();
+applyTheme();render();startDailyReminder();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkDailyReminder()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#expModal').classList.contains('show'))render()});
 let lastDay=new Date().toDateString();setInterval(()=>{const d=new Date().toDateString();if(d!==lastDay){lastDay=d;if(!$('#expModal').classList.contains('show'))render()}},60000);
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
