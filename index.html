@@ -312,7 +312,6 @@ main{padding-top:26px}
         <h3>This month's income</h3>
         <label for="bSalary">Nett salary (RM)</label><input id="bSalary" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Enter your nett salary">
         <label for="bInj">Cash injection (RM)</label><input id="bInj" type="number" inputmode="decimal" min="0" step="0.01">
-        <div class="sub" id="bInjNote"></div>
         <label>Carry forward from last month (automatic)</label><input id="bCF" disabled>
         <div class="sub" style="margin-top:8px">Salary applies to this month only. Change the default for all months in Settings.</div>
         <button type="button" class="btn" style="margin-top:12px" id="saveIncome">Save income</button>
@@ -495,7 +494,7 @@ function calc(k){
   if(memo[k])return memo[k];
   const md=(S.months&&S.months[k])||{};
   const salary=md.salary!=null?num(md.salary):num(S.settings.salary);
-  const inj=num(md.inj)+recordedInj(k);
+  const inj=num(md.inj);
   const commitBudget=S.cats.filter(c=>c.type==='commit').reduce((a,c)=>a+num(c.budget),0);
   let cf=0;
   if(k>S.settings.start){ cf=calc(addM(k,-1)).safe } else if(k===S.settings.start){ cf=num(S.settings.opening) }
@@ -518,9 +517,17 @@ function accountBalances(untilMonth){
   const start=S.settings.start||curKey, end=untilMonth||curKey;
   const events=[];
   // Salary is assumed to arrive in the bank on the first day of its budget month.
-  Object.keys(S.months||{}).forEach(k=>{const md=S.months[k]||{};if(k>=start&&k<=end){const sal=md.salary!=null?num(md.salary):0;if(sal>0)events.push({date:k+'-01',kind:'income',account:'bank',amount:sal,label:'Salary'});if(num(md.inj)>0)events.push({date:k+'-01',kind:'injection',account:'bank',amount:num(md.inj),label:'Budget cash injection'})}});
+  Object.keys(S.months||{}).forEach(k=>{const md=S.months[k]||{};if(k>=start&&k<=end){const sal=md.salary!=null?num(md.salary):0;if(sal>0)events.push({date:k+'-01',kind:'income',account:'bank',amount:sal,label:'Salary'})}});
   if(num(S.settings.salary)>0){let k=start;let guard=0;while(k<=end&&guard++<240){if(!(S.months[k]&&S.months[k].salary!=null))events.push({date:k+'-01',kind:'income',account:'bank',amount:num(S.settings.salary),label:'Salary'});k=addM(k,1)}}
-  S.exp.forEach(e=>{if(e.date&&e.date.slice(0,7)>=start&&e.date.slice(0,7)<=end){const a=e.account||(String(e.method||'').toLowerCase().includes('cash')?'cash':'bank');events.push({date:e.date,kind:'expense',account:a,amount:num(e.amount),label:e.desc||'Expense'})}});
+  S.exp.forEach(e=>{
+    const assignedMonth=e.expenseMonth||(e.date||'').slice(0,7);
+    // Include expenses in the selected tracking period by expense month,
+    // but apply them to the account ledger on the actual payment date.
+    if(e.date&&assignedMonth>=start&&assignedMonth<=end){
+      const a=e.account||(String(e.method||'').toLowerCase().includes('cash')?'cash':'bank');
+      events.push({date:e.date,kind:'expense',account:a,amount:num(e.amount),label:e.desc||'Expense'});
+    }
+  });
   (Array.isArray(S.accountTxs)?S.accountTxs:[]).forEach(t=>{if(t&&t.date&&t.date.slice(0,7)>=start&&t.date.slice(0,7)<=end)events.push({...t})});
   events.sort((a,b)=>a.date.localeCompare(b.date)||(a.kind==='income'?-1:1));
   events.forEach(e=>{const v=num(e.amount);if(e.kind==='income'||e.kind==='injection'){if(e.account==='cash')cash+=v;else bank+=v}
@@ -534,10 +541,6 @@ function renderAccounts(){
   $('#accountTotal').textContent=fmt(total);$('#bankBalance').textContent=fmt(a.bank);$('#cashBalance').textContent=fmt(a.cash);
   $('#bankShare').textContent=bankPct.toFixed(1)+'% of total';$('#cashShare').textContent=cashPct.toFixed(1)+'% of total';
 }
-function recordedInj(k){return (S.accountTxs||[]).filter(t=>t&&t.kind==='injection'&&String(t.date||'').slice(0,7)===k).reduce((a,t)=>a+num(t.amount),0)}
-/* Removes the Bank adjustments the earlier patch added, so Budget-page injections are not counted twice. */
-function dropInjAdjustments(d){d.accountTxs=(Array.isArray(d.accountTxs)?d.accountTxs:[]).filter(t=>!(t&&t.kind==='adjustment'&&t.label==='Budget cash injection'))}
-dropInjAdjustments(S);
 function reset(){for(const k in memo)delete memo[k]}
 function status(c,a){const b=num(c.budget);
   if(c.type==='commit'){if(!b&&!a)return['–','p-mute'];if(!a)return['Pending','p-warn'];if(a<b-0.005)return['Part paid','p-warn'];if(Math.abs(a-b)<0.005)return['Paid','p-ok'];return['Over budget','p-bad']}
@@ -637,12 +640,12 @@ function renderDashboard(){
   $('#kpis').innerHTML=layout==='balance'?balanceKpiHTML(c):kpiHTML(c);
   if(layout==='balance'){
     const todayKey=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
-    const spentToday=c.items.filter(e=>e.date===todayKey&&(catById(e.cat)||{}).type!=='commit').reduce((a,e)=>a+num(e.amount),0);
-    const todayLeft=month===curKey?(c.safe+spentToday)/c.remaining-spentToday:null;
+    const spentToday=S.exp.filter(e=>(e.expenseMonth||(e.date||'').slice(0,7))===month&&e.date===todayKey).reduce((a,e)=>a+num(e.amount),0);
+    const allowanceLeft=c.avgDay-spentToday;
     $('#dailyMonitor').innerHTML=`
       <div class="monitor-grid">
         <div><small>Spent today</small><b>${fmt(spentToday)}</b></div>
-        <div><small>Safe to spend today</small><b class="${todayLeft<0?'neg':'pos'}">${todayLeft===null?'–':fmt(todayLeft)}</b></div>
+        <div><small>Today's allowance left</small><b class="${allowanceLeft<0?'neg':'pos'}">${fmt(allowanceLeft)}</b></div>
       </div>`;
   }
   renderAccounts();
@@ -679,7 +682,7 @@ function renderExpenses(){
 }
 function renderBudget(){
   const c=calc(month),md=S.months[month]||{};
-  const sv=md.salary!=null?num(md.salary):num(S.settings.salary);$('#bSalary').value=sv>0?sv:'';$('#bInj').value=md.inj||0;$('#bInjNote').textContent=recordedInj(month)>0?'Plus '+fmt(recordedInj(month))+' already recorded through Transfer / cash injection. Do not enter it again.':'Goes into Bank.';$('#bCF').value=fmt(c.cf);
+  const sv=md.salary!=null?num(md.salary):num(S.settings.salary);$('#bSalary').value=sv>0?sv:'';$('#bInj').value=md.inj||0;$('#bCF').value=fmt(c.cf);
   const dB=S.cats.filter(x=>x.type!=='commit').reduce((a,x)=>a+num(x.budget),0);
   $('#budSum').innerHTML=`<div><span>Nett salary</span><b>${fmt(c.salary)}</b></div><div><span>Commitments budget</span><span>${fmt(c.commitBudget)} (${pct(c.salary?c.commitBudget/c.salary:0)})</span></div>
    <div class="t"><span>Left for everyday spending</span><span>${fmt(c.salary-c.commitBudget)} (${pct(c.salary?(c.salary-c.commitBudget)/c.salary:0)})</span></div><div><span>Average per day</span><span>${fmt(c.days?(c.salary-c.commitBudget)/c.days:0)}</span></div><div><span>Everyday budget guides</span><span>${fmt(dB)}</span></div>
@@ -847,11 +850,8 @@ $('#accountForm').addEventListener('submit',e=>{e.preventDefault();const amount=
 
 $('#rCancel').addEventListener('click',()=>$('#reconcileModal').classList.remove('show'));
 $('#reconcileModal').addEventListener('click',e=>{if(e.target.id==='reconcileModal')$('#reconcileModal').classList.remove('show')});
-$('#reconcileForm').addEventListener('submit',e=>{e.preventDefault();
- if(month!==curKey){toast('Reconciliation is available only for the current month. Switch to the current month and try again.');return}
- const a=accountBalances(curKey),db=num($('#rBank').value),dc=num($('#rCash').value);const diffB=db-a.bank,diffC=dc-a.cash;
- S.accountTxs.push({id:uid(),date:todayISO(),kind:'adjustment',bankDelta:diffB,cashDelta:diffC,amount:Math.abs(diffB)+Math.abs(diffC),label:'Reconciliation adjustment',desc:'Balance correction'});save();$('#reconcileModal').classList.remove('show');render();toast('Reconciliation adjustment saved')
-});
+$('#reconcileForm').addEventListener('submit',e=>{e.preventDefault();const a=accountBalances(month),db=num($('#rBank').value),dc=num($('#rCash').value);const diffB=db-a.bank,diffC=dc-a.cash;
+ S.accountTxs.push({id:uid(),date:todayISO(),kind:'adjustment',bankDelta:diffB,cashDelta:diffC,amount:Math.abs(diffB)+Math.abs(diffC),label:'Reconciliation adjustment',desc:'Balance correction'});save();$('#reconcileModal').classList.remove('show');render();toast('Reconciliation adjustment saved')});
 $('#eCancel').addEventListener('click',()=>closeExp());$('#expModal').addEventListener('click',e=>{if(e.target.id==='expModal')closeExp()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeExp();$('#viewer').classList.remove('show')}});
 
@@ -980,10 +980,7 @@ $('#fab').addEventListener('click',()=>openExp());$('#addBtn2').addEventListener
 $('#mPrev').addEventListener('click',()=>{month=addM(month,-1);render()});$('#mNext').addEventListener('click',()=>{month=addM(month,1);render()});
 ['#fSearch','#fCat','#fMethod'].forEach(s=>$(s).addEventListener('input',renderExpenses));
 $('#saveIncome').addEventListener('click',()=>{const sal=num($('#bSalary').value),inj=num($('#bInj').value);
-  if(sal<0||inj<0){toast('Amounts cannot be negative');return}
-  S.months[month]={...(S.months[month]||{}),salary:sal,inj:inj};
-  save();render();toast('Income saved for '+mName(month))
-});
+  if(sal<0||inj<0){toast('Amounts cannot be negative');return}S.months[month]={salary:sal,inj:inj};save();render();toast('Income saved for '+mName(month))});
 $('#addCat').addEventListener('click',()=>{collectCats();S.cats.push({id:uid(),name:'New category',type:'daily',budget:0,color:PALETTE[S.cats.length%PALETTE.length]});save();render()});
 function collectCats(){$$('#catBody tr').forEach(tr=>{const c=catById(tr.dataset.cid);if(!c)return;tr.querySelectorAll('[data-f]').forEach(inp=>{const f=inp.dataset.f;
   if(f==='budget')c.budget=Math.max(0,num(inp.value));else if(f==='name')c.name=inp.value.trim()||'Unnamed';else c[f]=inp.value})})}
@@ -1010,7 +1007,7 @@ $('#csvRep').addEventListener('click',()=>{reset();
 $('#backupBtn').addEventListener('click',async()=>{const name='MoneyTrack_backup_'+todayISO()+'.json',txt=JSON.stringify(S,null,1);
   try{const f=new File([txt],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'MoneyTrack backup'});return}}catch(e){if(e&&e.name==='AbortError')return}
   dl(name,txt,'application/json')});
-$('#restoreIn').addEventListener('change',ev=>{const f=ev.target.files[0];if(!f)return;if(f.size>10*1024*1024){toast('Backup file is too large (10 MB maximum)');ev.target.value='';return}const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||!Array.isArray(d.cats)||!Array.isArray(d.exp)||!d.settings||typeof d.settings!=='object'||!d.months||typeof d.months!=='object')throw 0;if(!confirm('Restore this backup? Current MoneyTrack data on this device will be replaced.'))return;const cats=d.cats.every(x=>x&&typeof x.id==='string'&&typeof x.name==='string'&&['commit','daily'].includes(x.type)&&Number.isFinite(Number(x.budget)));const exps=d.exp.every(x=>x&&typeof x.id==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&Number.isFinite(Number(x.amount))&&Number(x.amount)>0&&typeof x.cat==='string');if(!cats||!exps)throw 0;dropInjAdjustments(d);S=d;save();reset();render();toast('Backup restored')}catch(e){toast('Not a valid MoneyTrack backup')}};r.onerror=()=>toast('Could not read backup file');r.readAsText(f);ev.target.value=''});
+$('#restoreIn').addEventListener('change',ev=>{const f=ev.target.files[0];if(!f)return;if(f.size>10*1024*1024){toast('Backup file is too large (10 MB maximum)');ev.target.value='';return}const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||!Array.isArray(d.cats)||!Array.isArray(d.exp)||!d.settings||typeof d.settings!=='object'||!d.months||typeof d.months!=='object')throw 0;if(!confirm('Restore this backup? Current MoneyTrack data on this device will be replaced.'))return;const cats=d.cats.every(x=>x&&typeof x.id==='string'&&typeof x.name==='string'&&['commit','daily'].includes(x.type)&&Number.isFinite(Number(x.budget)));const exps=d.exp.every(x=>x&&typeof x.id==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&Number.isFinite(Number(x.amount))&&Number(x.amount)>0&&typeof x.cat==='string');if(!cats||!exps)throw 0;S=d;save();reset();render();toast('Backup restored')}catch(e){toast('Not a valid MoneyTrack backup')}};r.onerror=()=>toast('Could not read backup file');r.readAsText(f);ev.target.value=''});
 $('#resetBtn').addEventListener('click',()=>{if(confirm('Delete ALL expenses and settings? Save a backup first if unsure.')){S=defaults();save();month=curKey;render();toast('Reset done')}});
 function applyTheme(){document.documentElement.dataset.theme=S.settings.theme||'light'}
 $('#themeBtn').addEventListener('click',()=>{S.settings.theme=S.settings.theme==='dark'?'light':'dark';save();applyTheme()});
